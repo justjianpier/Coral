@@ -8,11 +8,14 @@
     "start": "node src/index.js",
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
+    "admin:create": "node src/db/create-admin.js",
     "test": "node --test"
   },
   "dependencies": {
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.9.1"
   }
 }

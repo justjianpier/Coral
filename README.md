@@ -14,9 +14,10 @@ Monorepositorio de la tienda textil Coral.
 
 Vite envía `/api` al backend local (`http://localhost:8082`); no se usa la
 carpeta `/server` como URL. Para otro destino, configura `API_PROXY_TARGET`
-en el entorno de Vite. Las consultas públicas de productos y categorías ya
-pueden usar esta API. Las cuentas, compras y el panel administrativo del
-frontend todavía requieren funciones de backend pendientes; la clave de
-administración temporal **no debe incluirse en código del navegador**.
+en el entorno de Vite. Prueba las rutas disponibles desde
+[`/api/docs`](http://localhost:8082/api/docs). El frontend ya tiene catálogo,
+cuentas y parte de la administración, pero aún **no tiene checkout ni flujo
+visual completo para pagos y despachos**. Nunca incluyas la clave administrativa
+temporal en el navegador.
 
 Este directorio es la raíz Git que debe contener tanto `client/` como `server/`.
