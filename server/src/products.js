@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireRole, requireUser } from "./auth.js";
 import { pool } from "./db/pool.js";
 import { HttpError, positiveId, validateProduct } from "./validation.js";
 
@@ -93,7 +94,7 @@ publicProducts.get("/:id", async (req, res) => {
 export const adminProducts = Router();
 export const productVisibility = Router();
 
-productVisibility.patch("/:id/visibility", async (req, res) => {
+productVisibility.patch("/:id/visibility", requireUser, requireRole("ROLE_ADMIN"), async (req, res) => {
   const id = positiveId(req.params.id);
   const isActive = req.body?.isActive;
   if (typeof isActive !== "boolean") {

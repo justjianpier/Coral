@@ -26,6 +26,7 @@ test("only an admin with CSRF can publish or hide, without changing local stock"
       const rows = isActive ? [{ id: 1, name: "Shirt", basePrice: "89.90", totalStock: stock }] : [];
       return { rowCount: rows.length, rows };
     }
+    if (sql.includes("ORDER BY p.id DESC")) return { rows: [], rowCount: 0 };
     throw new Error(`Unexpected query: ${sql}`);
   });
 
@@ -34,6 +35,10 @@ test("only an admin with CSRF can publish or hide, without changing local stock"
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
     const path = `${base}/api/admin/products/1/visibility`;
+    const legacyCatalog = await fetch(`${base}/api/admin/products`, {
+      headers: { "X-Admin-Key": process.env.ADMIN_API_KEY },
+    });
+    assert.equal(legacyCatalog.status, 200);
     const session = `coral_session=${"a".repeat(64)}`;
     const withoutCsrf = await fetch(path, { method: "PATCH", headers: { Cookie: session } });
     assert.equal(withoutCsrf.status, 403);

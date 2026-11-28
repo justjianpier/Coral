@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AdminPageHeader, AdminPanel } from "../components/admin-ui";
 import { fieldStyles, primaryButtonStyles, secondaryButtonStyles } from "../components/admin-styles";
+import { CjVariantSelector } from "../components/cj-variant-selector";
 import { useCategories } from "../hooks/use-categories";
 import { productsService } from "../services/products-service";
 
@@ -76,7 +77,18 @@ export function CjImportPage() {
   }
 
   function updateVariant(vid, field, value) {
-    setSelected((current) => ({ ...current, [vid]: { ...current[vid], [field]: value } }));
+    setSelected((current) => current[vid]
+      ? { ...current, [vid]: { ...current[vid], [field]: value } }
+      : current);
+  }
+
+  function optionCreated(kind, option, vid) {
+    setOptions((current) => ({
+      ...current,
+      [kind]: [...(current?.[kind] || []).filter((item) => item.id !== option.id), option]
+        .sort((a, b) => a.name.localeCompare(b.name, "es")),
+    }));
+    updateVariant(vid, kind === "colors" ? "colorId" : "sizeId", String(option.id));
   }
 
   async function importProduct(event) {
@@ -86,6 +98,12 @@ export function CjImportPage() {
     const variants = Object.values(selected);
     if (!variants.length) {
       setError("Select at least one CJ variant.");
+      return;
+    }
+    if (variants.some((variant) => !variant.sizeId || !variant.colorId ||
+      variant.stock === "" || !Number.isInteger(Number(variant.stock)) ||
+      Number(variant.stock) < 0 || Number(variant.stock) > 2147483647)) {
+      setError("Map a size and color and enter valid local stock for every selected variant, including hidden ones.");
       return;
     }
     const combinations = variants.map((variant) => `${variant.sizeId}:${variant.colorId}`);
@@ -194,49 +212,20 @@ export function CjImportPage() {
             </div>
           </AdminPanel>
 
-          <AdminPanel className="p-5 sm:p-7">
-            <h2 className="text-lg font-black text-slate-950">Choose variants</h2>
-            <p className="mt-1 text-sm text-slate-500">Choose up to 30. Map each CJ option to Coral's size and color. Enter only stock you have confirmed.</p>
-            <div className="mt-5 space-y-3">
-              {product.variants.map((variant) => (
-                <div key={variant.vid} className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                  <label className="flex cursor-pointer items-start gap-3 text-sm font-bold text-slate-900">
-                    <input type="checkbox" checked={Boolean(selected[variant.vid])} onChange={() => toggleVariant(variant)} className="mt-1 h-4 w-4 accent-[#ff5331]" />
-                    <span>{variant.optionKey || variant.sku}<span className="mt-1 block text-xs font-normal text-slate-500">SKU {variant.sku} · CJ ${variant.supplierPrice}</span></span>
-                  </label>
-                  {selected[variant.vid] ? (
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      <label className="text-xs font-bold text-slate-700">Coral size
-                        <select required value={selected[variant.vid].sizeId} onChange={(event) => updateVariant(variant.vid, "sizeId", event.target.value)} className={`${fieldStyles} mt-1`}>
-                          <option value="">Select size</option>
-                          {options?.sizes.map((size) => <option key={size.id} value={size.id}>{size.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="text-xs font-bold text-slate-700">Coral color
-                        <select required value={selected[variant.vid].colorId} onChange={(event) => updateVariant(variant.vid, "colorId", event.target.value)} className={`${fieldStyles} mt-1`}>
-                          <option value="">Select color</option>
-                          {options?.colors.map((color) => <option key={color.id} value={color.id}>{color.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="text-xs font-bold text-slate-700">Confirmed stock
-                        <input required type="number" min="0" max="2147483647" step="1" value={selected[variant.vid].stock} onChange={(event) => updateVariant(variant.vid, "stock", event.target.value)} className={`${fieldStyles} mt-1`} />
-                      </label>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-              {!product.variants.length ? <p className="text-sm text-slate-500">CJ provided no variants for this product.</p> : null}
-            </div>
-          </AdminPanel>
-
-          <div className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-stone-200 bg-white p-5">
+          <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-lg">
+            <span className="text-sm font-bold text-slate-700">{Object.keys(selected).length} of 30 variants selected</span>
+            {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
+            <div className="flex flex-wrap gap-3">
             <button type="submit" name="visibility" value="draft" disabled={busy || !options || product.alreadyImported || !product.variants.length} className={secondaryButtonStyles}>
               {busy ? "Importing..." : "Import as draft"}
             </button>
             <button type="submit" name="visibility" value="publish" disabled={busy || !options || product.alreadyImported || !product.variants.length} className={primaryButtonStyles}>
               {busy ? "Importing..." : "Import and publish"}
             </button>
+            </div>
           </div>
+          <CjVariantSelector key={product.pid} product={product} selected={selected} options={options}
+            onToggle={toggleVariant} onUpdate={updateVariant} onOptionCreated={optionCreated} disabled={busy} />
         </form>
       ) : null}
     </div>

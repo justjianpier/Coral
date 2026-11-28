@@ -43,6 +43,12 @@ opción solicita confirmación antes de mostrar el producto en la tienda. Los
 borradores se pueden publicar más tarde desde `/admin/products` con **Publish**,
 y los publicados se pueden ocultar con **Hide**. Estas acciones cambian
 únicamente la visibilidad, no el stock ni los datos en CJ.
+Si falta un color o una talla al mapear variantes, se puede crear desde el
+importador: el backend limita esas operaciones a administradores y evita
+duplicados que solo difieran en mayúsculas o acentos. Las sugerencias de
+equivalencia con nombres de CJ requieren selección manual. Para productos
+con muchas variantes, el importador ofrece búsqueda, grupos plegables y
+un filtro de seleccionadas sin perder el trabajo realizado.
 
 ### Autenticación
 

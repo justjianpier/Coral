@@ -24,6 +24,11 @@ export function mapCjProduct(data) {
       !imageUrl(data.bigImage)) {
     throw new HttpError(502, "CJ returned incomplete product details.");
   }
+  const optionNames = typeof data.productKeyEn === "string"
+    ? data.productKeyEn.split("-").map((name) => name.trim().toLowerCase())
+    : [];
+  const colorIndex = optionNames.findIndex((name) => /colou?r/.test(name));
+  const sizeIndex = optionNames.findIndex((name) => /size/.test(name));
   return {
     pid: data.pid,
     name: data.productNameEn,
@@ -32,12 +37,20 @@ export function mapCjProduct(data) {
     variants: (Array.isArray(data.variants) ? data.variants : [])
       .filter((variant) => typeof variant?.vid === "string" &&
         /^[a-zA-Z0-9-]{1,100}$/.test(variant.vid))
-      .map((variant) => ({
-        vid: variant.vid,
-        sku: variant.variantSku || "",
-        optionKey: variant.variantKey || variant.variantNameEn || "",
-        supplierPrice: variant.variantSellPrice,
-      })),
+      .map((variant) => {
+        const values = typeof variant.variantKey === "string"
+          ? variant.variantKey.split("-").map((value) => value.trim())
+          : [];
+        const parts = values.length === optionNames.length ? values : [];
+        return {
+          vid: variant.vid,
+          sku: variant.variantSku || "",
+          optionKey: variant.variantKey || variant.variantNameEn || "",
+          colorHint: colorIndex >= 0 ? parts[colorIndex] || "" : "",
+          sizeHint: sizeIndex >= 0 ? parts[sizeIndex] || "" : "",
+          supplierPrice: variant.variantSellPrice,
+        };
+      }),
   };
 }
 

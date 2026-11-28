@@ -9,6 +9,7 @@ import { payments, adminPayments } from "./payments.js";
 import { dispatch } from "./dispatch.js";
 import { openapi, swaggerUi } from "./docs.js";
 import { cj } from "./cj.js";
+import { catalogOptions } from "./catalog-options.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -23,7 +24,8 @@ app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
 app.use("/api/admin/cj", requireUser, requireRole("ROLE_ADMIN"), cj);
-app.use("/api/admin/products", requireUser, requireRole("ROLE_ADMIN"), productVisibility);
+app.use("/api/admin/catalog-options", catalogOptions);
+app.use("/api/admin/products", productVisibility);
 app.use("/api/stats", statsAdmin);
 
 app.get("/api/health", async (_req, res) => {

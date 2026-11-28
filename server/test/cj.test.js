@@ -11,6 +11,7 @@ test("CJ detail maps supplier variants without treating supplier stock as local 
     productNameEn: "CJ shirt",
     bigImage: "https://example.com/shirt.jpg",
     sellPrice: "12.00",
+    productKeyEn: "Color-Size",
     variants: [
       { vid: "VAR-1", variantSku: "CJ-RED-M", variantKey: "Red-M", variantSellPrice: 12, inventories: [{ totalInventory: 999 }] },
     ],
@@ -20,6 +21,8 @@ test("CJ detail maps supplier variants without treating supplier stock as local 
     vid: "VAR-1",
     sku: "CJ-RED-M",
     optionKey: "Red-M",
+    colorHint: "Red",
+    sizeHint: "M",
     supplierPrice: 12,
   });
   assert.equal(result.variants[0].stock, undefined);
