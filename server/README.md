@@ -1,0 +1,70 @@
+# Coral — API de catálogo
+
+Backend independiente con Express y PostgreSQL. Esta etapa **solo** gestiona catálogo:
+categorías de consulta, productos y variantes (talla, color, SKU y stock).
+No implementa cuentas, pedidos, pagos ni cálculo del IGV. `basePrice` es el
+**precio final en soles, con IGV incluido**; el nombre del campo conserva el
+contrato existente del cliente React.
+
+## Inicio local
+
+Requiere Node.js 20+ y PostgreSQL. Crea una base de datos vacía llamada `coral`
+con tus herramientas habituales y, desde `server/`:
+
+```sh
+npm install
+cp .env.example .env
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+En Windows PowerShell, usa `Copy-Item .env.example .env` en vez de `cp`.
+Edita `.env` con tus credenciales de PostgreSQL y una `ADMIN_API_KEY` larga,
+aleatoria y privada. `db:seed` agrega categorías, tallas, colores y la marca
+Coral; no inserta productos ficticios. Los comandos de migración y seed son
+repetibles. Pruebas: `npm test`.
+
+## API
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| GET | `/api/health` | Verificar conexión a PostgreSQL |
+| GET | `/api/categories` | Categorías disponibles |
+| GET | `/api/products` | Productos publicados; filtros opcionales `categoryId`, `size`, `color`, `inStock=true/false` |
+| GET | `/api/products/:id` | Detalle, variantes y existencias |
+| GET | `/api/admin/catalog-options` | Tallas, colores y marcas |
+| GET | `/api/admin/products` | Todos los productos, incluidos los no publicados |
+| GET | `/api/admin/products/:id` | Detalle administrativo |
+| POST | `/api/admin/products` | Crear producto y variantes en una transacción |
+| PUT | `/api/admin/products/:id` | Reemplazar datos y variantes del producto |
+| PATCH | `/api/admin/products/:id/variants/:variantId/stock` | Establecer existencias con `{ "stock": 5 }` |
+| DELETE | `/api/admin/products/:id` | Despublicar el producto sin borrar sus datos |
+
+Las rutas `/api/admin/*` exigen el header `X-Admin-Key`. Es una protección
+**temporal para herramientas de administración de confianza**, no una clave que
+deba exponerse en React. El panel de administración existente aún no puede
+usarlas: la integración con sesiones y roles se hará en otra etapa.
+
+Ejemplo de creación (PowerShell; cambia el valor de la clave):
+
+```powershell
+$headers = @{ 'X-Admin-Key' = 'TU_CLAVE_PRIVADA' }
+$body = @{
+  name = 'Polo Coral'
+  description = 'Algodón peruano'
+  basePrice = 118.00
+  categoryId = 1
+  imageUrl = 'https://example.com/polo.jpg'
+  isActive = $true
+  variants = @(@{ sizeId = 1; colorId = 1; sku = 'POLO-XS-NEG'; stock = 10 })
+} | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Uri http://localhost:8082/api/admin/products -Method Post -Headers $headers -ContentType 'application/json' -Body $body
+```
+
+El proxy de Vite apunta a `http://localhost:8082` durante el desarrollo local.
+Por ahora solo funcionarán los endpoints de catálogo público; autenticación
+y administración desde el navegador quedan pendientes. Si editas un producto
+con `PUT`, sus variantes reciben
+IDs nuevos; cuando se implemente el checkout habrá que preservar esos IDs para
+no invalidar carritos y pedidos.
