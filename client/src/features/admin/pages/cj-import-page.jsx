@@ -121,7 +121,7 @@ export function CjImportPage() {
       <AdminPageHeader eyebrow="Catalog · CJdropshipping" title="Import a product" description="Search CJ, review its images and variants, then set Coral's selling price and inventory." />
 
       <p className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900">
-        CJ prices are supplier prices in USD, not your selling prices. Stock is entered manually and will not sync with CJ. Imports are saved as drafts unless you choose to publish.
+        CJ supplier prices are in USD. Set Coral's selling price in soles (PEN, IGV included). Stock is entered manually and will not sync with CJ. Imports are saved as drafts unless you choose to publish.
       </p>
       {categoriesError || optionsError || error ? <p role="alert" className="mb-6 rounded-xl bg-red-50 px-5 py-4 text-sm text-red-700">{categoriesError || optionsError || error}</p> : null}
 
@@ -169,7 +169,7 @@ export function CjImportPage() {
                 <label className="text-sm font-bold text-slate-700">Coral product name
                   <input required maxLength={180} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className={`${fieldStyles} mt-2`} />
                 </label>
-                <label className="text-sm font-bold text-slate-700">Selling price (USD)
+                <label className="text-sm font-bold text-slate-700">Selling price (PEN, IGV included)
                   <input required type="number" min="0" step="0.01" value={form.basePrice} onChange={(event) => setForm({ ...form, basePrice: event.target.value })} className={`${fieldStyles} mt-2`} />
                 </label>
                 <label className="text-sm font-bold text-slate-700">Coral category

@@ -84,7 +84,7 @@ export function ProductForm() {
               <textarea id="product-description" rows={4} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className={`${fieldStyles} mt-2 resize-y`} placeholder="Materials, fit and care details" />
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="product-price" label="Price ($)">
+              <Field id="product-price" label="Price (PEN, IGV included)">
                 <input id="product-price" required type="number" min="0" max="9999999999.99" step="0.01" value={form.basePrice} onChange={(event) => setForm({ ...form, basePrice: event.target.value })} className={`${fieldStyles} mt-2`} />
               </Field>
               <Field id="product-category" label="Category">

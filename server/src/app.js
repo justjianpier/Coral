@@ -8,6 +8,7 @@ import { orders } from "./orders.js";
 import { payments, adminPayments } from "./payments.js";
 import { dispatch } from "./dispatch.js";
 import { openapi, swaggerUi } from "./docs.js";
+import { cj } from "./cj.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -21,6 +22,7 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, {
 app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
+app.use("/api/admin/cj", requireUser, requireRole("ROLE_ADMIN"), cj);
 app.use("/api/stats", statsAdmin);
 
 app.get("/api/health", async (_req, res) => {

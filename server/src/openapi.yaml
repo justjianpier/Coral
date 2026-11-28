@@ -19,6 +19,7 @@ tags:
   - name: Autenticación
   - name: Catálogo
   - name: Administración
+  - name: CJdropshipping
   - name: Pedidos
   - name: Pagos simulados
   - name: Despacho
@@ -92,6 +93,28 @@ components:
               colorId: { type: integer, example: 1 }
               sku: { type: string, example: POLO-XS-NEG }
               stock: { type: integer, minimum: 0, example: 10 }
+    CjImportInput:
+      type: object
+      required: [pid, name, basePrice, categoryId, variants]
+      properties:
+        pid: { type: string, description: Identificador de producto en CJ }
+        name: { type: string, maxLength: 180 }
+        description: { type: string, maxLength: 4000 }
+        basePrice: { type: number, description: Precio de venta final en PEN con IGV incluido; no es el costo de CJ en USD }
+        categoryId: { type: integer }
+        isActive: { type: boolean, default: false }
+        variants:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            required: [vid, sizeId, colorId, stock]
+            properties:
+              vid: { type: string, description: Identificador de variante en CJ }
+              sizeId: { type: integer }
+              colorId: { type: integer }
+              stock: { type: integer, minimum: 0, description: Stock confirmado y administrado localmente; no se sincroniza con CJ }
     Checkout:
       type: object
       required: [items, recipientName, phone, address, city, region]
@@ -348,6 +371,40 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/admin/cj/search:
+    get:
+      tags: [CJdropshipping]
+      summary: Buscar productos de CJ (ADMIN)
+      security: [{ session: [] }]
+      parameters:
+        - { name: keyword, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
+      responses:
+        '200': { description: Productos encontrados; precios del proveedor en USD }
+        '503': { description: CJ_API_KEY no configurada o CJ temporalmente no disponible }
+  /api/admin/cj/product:
+    get:
+      tags: [CJdropshipping]
+      summary: Consultar producto y variantes de CJ (ADMIN)
+      security: [{ session: [] }]
+      parameters:
+        - { name: pid, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Detalle y estado de importación }
+  /api/admin/cj/import:
+    post:
+      tags: [CJdropshipping]
+      summary: Importar variantes seleccionadas con stock local (ADMIN)
+      description: Se vuelve a consultar CJ para verificar variantes. No sincroniza stock ni envía pedidos a CJ.
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CjImportInput' }
+      responses:
+        '201': { description: Producto importado en el catálogo local }
         '409': { $ref: '#/components/responses/Conflict' }
   /api/admin/products/{id}:
     parameters: [{ $ref: '#/components/parameters/productId' }]

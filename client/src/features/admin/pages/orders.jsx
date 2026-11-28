@@ -70,7 +70,7 @@ export function Orders() {
                   <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl bg-stone-50 p-4">
                     <div>
                       <p className="text-[0.65rem] font-black uppercase tracking-wider text-slate-400">Total</p>
-                      <p className="mt-1 font-black text-slate-900">${order.totalAmount?.toFixed(2)}</p>
+                      <p className="mt-1 font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</p>
                     </div>
                     <div>
                       <p className="text-[0.65rem] font-black uppercase tracking-wider text-slate-400">Placed</p>
@@ -109,7 +109,7 @@ export function Orders() {
                     <tr key={order.id} className="transition-colors hover:bg-[#fffaf7]">
                       <td className="px-6 py-4 text-sm font-black text-slate-900">#{order.id}</td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-600">{order.username}</td>
-                      <td className="px-6 py-4 text-sm font-black text-slate-900">${order.totalAmount?.toFixed(2)}</td>
+                      <td className="px-6 py-4 text-sm font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</td>
                       <td className="px-6 py-4"><AdminBadge value={order.status} /></td>
                       <td className="px-6 py-4 text-sm text-slate-500">{formatAdminDate(order.createdAt)}</td>
                       <td className="px-6 py-4 text-right">

@@ -125,7 +125,7 @@ export function CartPage() {
                           {item.title}
                         </Link>
                         <p className="mt-1.5 text-xs font-medium text-slate-400 sm:text-sm">
-                          ${item.price.toFixed(2)} per item
+                          S/ {item.price.toFixed(2)} per item
                         </p>
                       </div>
 
@@ -158,7 +158,7 @@ export function CartPage() {
                         </div>
 
                         <p className="font-extrabold tabular-nums text-slate-900 md:hidden">
-                          ${(item.price * item.quantity).toFixed(2)}
+                          S/ {(item.price * item.quantity).toFixed(2)}
                         </p>
 
                         <button
@@ -175,7 +175,7 @@ export function CartPage() {
 
                     <div className="hidden min-w-24 text-right md:block">
                       <p className="text-lg font-black tabular-nums text-slate-950">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        S/ {(item.price * item.quantity).toFixed(2)}
                       </p>
                       <p className="mt-1 text-xs text-slate-400">Item total</p>
                     </div>
@@ -207,7 +207,7 @@ export function CartPage() {
                     <div className="flex items-center justify-between gap-4 text-slate-500">
                       <dt>Subtotal</dt>
                       <dd className="font-semibold tabular-nums text-slate-800">
-                        ${cartTotal.toFixed(2)}
+                        S/ {cartTotal.toFixed(2)}
                       </dd>
                     </div>
                   </dl>

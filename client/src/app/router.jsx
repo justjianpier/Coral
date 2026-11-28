@@ -4,6 +4,7 @@ import { Categories } from "../features/admin/pages/categories";
 import { Orders } from "../features/admin/pages/orders";
 import { Overview } from "../features/admin/pages/overview";
 import { ProductForm } from "../features/admin/pages/product-form";
+import { ProductStockPage } from "../features/admin/pages/product-stock-page";
 import { Products as AdminProducts } from "../features/admin/pages/products";
 import { CjImportPage } from "../features/admin/pages/cj-import-page";
 import { Users } from "../features/admin/pages/users";
@@ -89,6 +90,7 @@ export const router = createBrowserRouter([
           { path: "products", Component: AdminProducts },
           { path: "products/new", Component: ProductForm },
           { path: "products/import", Component: CjImportPage },
+          { path: "products/:id/stock", Component: ProductStockPage },
           { path: "products/:id/edit", element: <Navigate to="/admin/products" replace /> },
           { path: "orders", Component: Orders },
           { path: "categories", Component: Categories },

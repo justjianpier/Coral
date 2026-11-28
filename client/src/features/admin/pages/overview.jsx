@@ -130,7 +130,7 @@ export function Overview() {
                   <div className="mt-5 flex items-end justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total</p>
-                      <p className="mt-1 font-black text-slate-900">${order.totalAmount?.toFixed(2)}</p>
+                      <p className="mt-1 font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</p>
                     </div>
                     <time className="text-xs font-semibold text-slate-400">
                       {formatAdminDate(order.createdAt)}
@@ -156,7 +156,7 @@ export function Overview() {
                     <tr key={order.id} className="transition-colors hover:bg-[#fffaf7]">
                       <td className="px-7 py-4 text-sm font-black text-slate-900">#{order.id}</td>
                       <td className="px-7 py-4 text-sm font-semibold text-slate-600">{order.username}</td>
-                      <td className="px-7 py-4 text-sm font-black text-slate-900">${order.totalAmount?.toFixed(2)}</td>
+                      <td className="px-7 py-4 text-sm font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</td>
                       <td className="px-7 py-4"><AdminBadge value={order.status} /></td>
                       <td className="px-7 py-4 text-sm text-slate-500">{formatAdminDate(order.createdAt)}</td>
                     </tr>
