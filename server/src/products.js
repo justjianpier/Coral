@@ -168,16 +168,39 @@ adminProducts.put("/products/:id", async (req, res) => {
       ],
     );
     if (!updated.rowCount) throw new HttpError(404, "Product not found.");
-    // Full replacement is intentional: edits may change size/color combinations.
-    await client.query("DELETE FROM product_variants WHERE product_id = $1", [
-      id,
-    ]);
+    // Keep IDs for unchanged SKUs: orders and carts may refer to these variants.
+    const existing = await client.query(
+      "SELECT id, sku FROM product_variants WHERE product_id = $1 FOR UPDATE",
+      [id],
+    );
+    const bySku = new Map(existing.rows.map((row) => [row.sku, row.id]));
+    const nextSkus = product.variants.map((variant) => variant.sku);
+    for (const old of existing.rows) {
+      if (!nextSkus.includes(old.sku)) {
+        try {
+          await client.query("DELETE FROM product_variants WHERE id = $1", [old.id]);
+        } catch (error) {
+          if (error.code === "23503") {
+            throw new HttpError(409, `Variant ${old.sku} is used in an order and cannot be removed.`);
+          }
+          throw error;
+        }
+      }
+    }
     for (const variant of product.variants) {
-      await client.query(
-        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, variant.sizeId, variant.colorId, variant.sku, variant.stock],
-      );
+      if (bySku.has(variant.sku)) {
+        // Change stock only via the dedicated endpoint, not a stale edit form.
+        await client.query(
+          "UPDATE product_variants SET size_id = $1, color_id = $2 WHERE id = $3",
+          [variant.sizeId, variant.colorId, bySku.get(variant.sku)],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [id, variant.sizeId, variant.colorId, variant.sku, variant.stock],
+        );
+      }
     }
     await client.query("COMMIT");
     res.json(await findProduct(id, true));

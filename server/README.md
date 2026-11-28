@@ -42,6 +42,20 @@ y establece una cookie HttpOnly; `GET /api/auth/me` verifica la sesión;
 Solo el administrador puede consultar `/api/users` o cambiar roles con
 `PUT /api/users/:id/role`. El panel de React ya utiliza estas rutas de auth.
 
+### Pedidos
+
+`POST /api/orders` requiere sesión y CSRF. Recibe
+`{ "items": [{ "variantId": 1, "quantity": 2 }], "recipientName": "...",
+"phone": "...", "address": "...", "city": "...", "region": "..." }`.
+El servidor obtiene el precio del catálogo, desglosa el IGV 18% incluido
+y reserva stock en una transacción con bloqueo de variantes. Cada artículo
+guarda una copia de la talla, color, precio y SKU originales.
+`GET /api/orders/mine` y `GET /api/orders/:id` permiten seguimiento;
+`GET /api/orders` requiere personal autorizado.
+`POST /api/orders/:id/cancel` devuelve stock solo mientras esté pendiente.
+Las reservas pendientes expiran a las 24 horas y el servidor comprueba
+vencimientos cada minuto.
+
 ## API
 
 | Método | Ruta | Uso |
@@ -54,7 +68,7 @@ Solo el administrador puede consultar `/api/users` o cambiar roles con
 | GET | `/api/admin/products` | Todos los productos, incluidos los no publicados |
 | GET | `/api/admin/products/:id` | Detalle administrativo |
 | POST | `/api/admin/products` | Crear producto y variantes en una transacción |
-| PUT | `/api/admin/products/:id` | Reemplazar datos y variantes del producto |
+| PUT | `/api/admin/products/:id` | Actualizar producto y variantes, conservando los IDs de SKU existentes |
 | PATCH | `/api/admin/products/:id/variants/:variantId/stock` | Establecer existencias con `{ "stock": 5 }` |
 | DELETE | `/api/admin/products/:id` | Despublicar el producto sin borrar sus datos |
 
@@ -66,7 +80,9 @@ usarlas: la integración con sesiones y roles se hará en otra etapa.
 Ejemplo de creación (PowerShell; cambia el valor de la clave):
 
 ```powershell
-$headers = @{ 'X-Admin-Key' = 'TU_CLAVE_PRIVADA' }
+$csrfResponse = Invoke-WebRequest http://localhost:8082/api/auth/csrf -SessionVariable session
+$csrf = ($csrfResponse.Content | ConvertFrom-Json).token
+$headers = @{ 'X-Admin-Key' = 'TU_CLAVE_PRIVADA'; 'X-CSRF-TOKEN' = $csrf }
 $body = @{
   name = 'Polo Coral'
   description = 'Algodón peruano'
@@ -76,12 +92,10 @@ $body = @{
   isActive = $true
   variants = @(@{ sizeId = 1; colorId = 1; sku = 'POLO-XS-NEG'; stock = 10 })
 } | ConvertTo-Json -Depth 5
-Invoke-RestMethod -Uri http://localhost:8082/api/admin/products -Method Post -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Uri http://localhost:8082/api/admin/products -Method Post -WebSession $session -Headers $headers -ContentType 'application/json' -Body $body
 ```
 
 El proxy de Vite apunta a `http://localhost:8082` durante el desarrollo local.
-Por ahora solo funcionarán los endpoints de catálogo público; autenticación
-y administración desde el navegador quedan pendientes. Si editas un producto
-con `PUT`, sus variantes reciben
-IDs nuevos; cuando se implemente el checkout habrá que preservar esos IDs para
-no invalidar carritos y pedidos.
+El checkout visual aún no existe en `client/`; puede probarse desde una
+herramienta HTTP con cookies y CSRF. `PUT` de un producto no cambia el stock
+de variantes existentes: usa `PATCH` para ajustar existencias.
