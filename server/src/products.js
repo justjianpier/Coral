@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireRole, requireUser } from "./auth.js";
 import { pool } from "./db/pool.js";
 import { HttpError, positiveId, validateProduct } from "./validation.js";
 
@@ -91,6 +92,22 @@ publicProducts.get("/:id", async (req, res) => {
 });
 
 export const adminProducts = Router();
+export const productVisibility = Router();
+
+productVisibility.patch("/:id/visibility", requireUser, requireRole("ROLE_ADMIN"), async (req, res) => {
+  const id = positiveId(req.params.id);
+  const isActive = req.body?.isActive;
+  if (typeof isActive !== "boolean") {
+    throw new HttpError(400, "isActive must be a boolean.");
+  }
+  const result = await pool.query(
+    `UPDATE products SET is_active = $1, updated_at = NOW()
+     WHERE id = $2 RETURNING id, is_active AS "isActive"`,
+    [isActive, id],
+  );
+  if (!result.rowCount) throw new HttpError(404, "Product not found.");
+  res.json(result.rows[0]);
+});
 
 adminProducts.get("/catalog-options", async (_req, res) => {
   const [sizes, colors, brands] = await Promise.all([

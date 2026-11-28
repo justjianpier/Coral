@@ -349,6 +349,40 @@ paths:
       security: [{ session: [] }]
       responses:
         '200': { description: Opciones de catálogo }
+  /api/admin/catalog-options/colors:
+    post:
+      tags: [Administración]
+      summary: Crear un color reutilizable o devolver uno equivalente (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 80, example: Marrón }
+      responses:
+        '201': { description: Color creado }
+        '200': { description: Color existente, sin distinguir mayúsculas o acentos }
+  /api/admin/catalog-options/sizes:
+    post:
+      tags: [Administración]
+      summary: Crear una talla reutilizable o devolver una equivalente (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 30, example: XXL }
+      responses:
+        '201': { description: Talla creada }
+        '200': { description: Talla existente, sin distinguir mayúsculas o acentos }
   /api/admin/products:
     get:
       tags: [Administración]
@@ -432,6 +466,29 @@ paths:
       security: [{ session: [], csrfHeader: [] }]
       responses:
         '204': { description: Producto despublicado }
+  /api/admin/products/{id}/visibility:
+    patch:
+      tags: [Administración]
+      summary: Publicar u ocultar un producto sin modificar su stock (ADMIN)
+      description: Los borradores no aparecen en el catálogo público. El stock se administra por separado y no se sincroniza con CJ.
+      security: [{ session: [], csrfHeader: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/productId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean, description: true para publicar; false para ocultar }
+      responses:
+        '200': { description: ID y visibilidad actualizada }
+        '400': { description: Valor de visibilidad inválido }
+        '401': { description: Se requiere sesión }
+        '403': { description: Se requiere rol administrador y token CSRF }
+        '404': { description: Producto no encontrado }
   /api/admin/products/{id}/variants/{variantId}/stock:
     patch:
       tags: [Administración]
