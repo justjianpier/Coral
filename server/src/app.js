@@ -5,6 +5,7 @@ import { pool } from "./db/pool.js";
 import { adminProducts, publicProducts } from "./products.js";
 import { HttpError } from "./validation.js";
 import { orders } from "./orders.js";
+import { payments, adminPayments } from "./payments.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -29,6 +30,8 @@ app.get("/api/categories", async (_req, res) => {
 
 app.use("/api/products", publicProducts);
 app.use("/api/orders", orders);
+app.use("/api/orders", payments);
+app.use("/api/admin/payments", adminPayments);
 
 // Temporary server-side protection until the user/session module is built.
 // Never put this key in Vite variables or browser requests.

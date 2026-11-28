@@ -56,6 +56,18 @@ guarda una copia de la talla, color, precio y SKU originales.
 Las reservas pendientes expiran a las 24 horas y el servidor comprueba
 vencimientos cada minuto.
 
+### Pagos simulados
+
+`POST /api/orders/:id/payment` recibe `{ "method": "YAPE", "reference":
+"SIM-001" }` (`PLIN` también es válido) y solo registra una referencia
+**ficticia**; no cobra ni comprueba transferencias reales. El cliente puede
+consultar `GET /api/orders/:id/payment`. Personal con rol ADMIN/MANAGER puede
+listar `GET /api/admin/payments?status=SUBMITTED` y aprobar/rechazar mediante
+`POST /api/admin/payments/:id/review` con `{ "decision": "APPROVE" }` o
+`REJECT`. Solo los pagos aprobados pasan el pedido a `PAID`. Si se rechaza,
+el cliente puede corregir y reenviar la referencia antes de que venza la
+reserva. No envíes datos reales de pago ni comprobantes sensibles.
+
 ## API
 
 | Método | Ruta | Uso |
