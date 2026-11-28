@@ -1,6 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { auth, requireCsrf, requireUser, requireRole, userAdmin } from "./auth.js";
+import { adminAccess, categoriesAdmin, statsAdmin } from "./admin.js";
 import { pool } from "./db/pool.js";
 import { adminProducts, publicProducts } from "./products.js";
 import { HttpError } from "./validation.js";
@@ -16,6 +16,7 @@ app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
+app.use("/api/stats", statsAdmin);
 
 app.get("/api/health", async (_req, res) => {
   await pool.query("SELECT 1");
@@ -28,6 +29,7 @@ app.get("/api/categories", async (_req, res) => {
   );
   res.json(result.rows);
 });
+app.use("/api/categories", categoriesAdmin);
 
 app.use("/api/products", publicProducts);
 app.use("/api/orders", orders);
@@ -37,25 +39,7 @@ app.use("/api/admin/payments", adminPayments);
 
 // Temporary server-side protection until the user/session module is built.
 // Never put this key in Vite variables or browser requests.
-app.use(
-  "/api/admin",
-  (req, _res, next) => {
-    const expected = process.env.ADMIN_API_KEY;
-    if (!expected || expected === "replace-with-a-long-random-secret") {
-      return next(new HttpError(503, "Admin API is not configured."));
-    }
-    const supplied = req.get("X-Admin-Key");
-    const a = createHash("sha256")
-      .update(supplied || "")
-      .digest();
-    const b = createHash("sha256").update(expected).digest();
-    if (!supplied || !timingSafeEqual(a, b)) {
-      return next(new HttpError(401, "Admin key required."));
-    }
-    next();
-  },
-  adminProducts,
-);
+app.use("/api/admin", adminAccess, adminProducts);
 
 app.use((_req, _res, next) => next(new HttpError(404, "Route not found.")));
 

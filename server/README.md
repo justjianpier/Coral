@@ -93,10 +93,13 @@ el seguimiento; no se integra ninguna empresa de transporte real.
 | PATCH | `/api/admin/products/:id/variants/:variantId/stock` | Establecer existencias con `{ "stock": 5 }` |
 | DELETE | `/api/admin/products/:id` | Despublicar el producto sin borrar sus datos |
 
-Las rutas `/api/admin/*` exigen el header `X-Admin-Key`. Es una protección
-**temporal para herramientas de administración de confianza**, no una clave que
-deba exponerse en React. El panel de administración existente aún no puede
-usarlas: la integración con sesiones y roles se hará en otra etapa.
+Las rutas de catálogo `/api/admin/*` aceptan sesión `ROLE_ADMIN` o
+`X-Admin-Key` para herramientas de confianza; **nunca** incluyas esa clave
+en React. El panel existente puede acceder a productos, categorías y usuarios
+con su sesión. `POST`, `PUT` y `DELETE /api/categories` requieren administrador;
+`GET /api/stats/overview` presenta totales e ingresos de pedidos con pago
+aprobado. El panel de pedidos aún no ofrece todos los estados y campos de
+despacho necesarios.
 
 Ejemplo de creación (PowerShell; cambia el valor de la clave):
 
