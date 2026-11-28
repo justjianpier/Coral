@@ -1,10 +1,9 @@
-# Coral — API de catálogo
+# Coral — API e-commerce
 
-Backend independiente con Express y PostgreSQL. Esta etapa **solo** gestiona catálogo:
-categorías de consulta, productos y variantes (talla, color, SKU y stock).
-No implementa cuentas, pedidos, pagos ni cálculo del IGV. `basePrice` es el
-**precio final en soles, con IGV incluido**; el nombre del campo conserva el
-contrato existente del cliente React.
+Backend Express y PostgreSQL para catálogo, cuentas, pedidos, inventario,
+pagos simulados y despacho. `basePrice` es el **precio final en soles, con
+IGV incluido**; el nombre del campo conserva el contrato existente del
+cliente React. La simulación no emite comprobantes tributarios oficiales.
 
 ## Inicio local
 
@@ -20,8 +19,9 @@ npm run dev
 ```
 
 En Windows PowerShell, usa `Copy-Item .env.example .env` en vez de `cp`.
-Edita `.env` con tus credenciales de PostgreSQL y una `ADMIN_API_KEY` larga,
-aleatoria y privada. `db:seed` agrega categorías, tallas, colores y la marca
+Edita `.env` con tus credenciales de PostgreSQL y un `SESSION_SECRET` largo
+y privado. `ADMIN_API_KEY` es opcional para herramientas de confianza; no la
+expongas en el frontend. `db:seed` agrega categorías, tallas, colores y la marca
 Coral; no inserta productos ficticios. Los comandos de migración y seed son
 repetibles. Pruebas: `npm test`.
 
@@ -78,6 +78,11 @@ prepararse. El cliente consulta `GET /api/orders/:id/dispatch` para ver
 el seguimiento; no se integra ninguna empresa de transporte real.
 
 ## API
+
+Swagger UI: [`http://localhost:8082/api/docs`](http://localhost:8082/api/docs).
+Especificación OpenAPI JSON: `/api/openapi.json`. Para probar operaciones
+protegidas: obtener token en `GET /api/auth/csrf`, pegarlo en **Authorize →
+csrfHeader**, iniciar sesión y conservar cookies del mismo navegador.
 
 | Método | Ruta | Uso |
 | --- | --- | --- |

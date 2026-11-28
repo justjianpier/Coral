@@ -1,0 +1,567 @@
+openapi: 3.0.3
+info:
+  title: Coral — tienda textil
+  version: 1.0.0
+  description: |
+    API del proyecto e-commerce Coral. Los precios están expresados en soles (PEN)
+    e incluyen IGV de 18%; el desglose de la compra se calcula en el servidor.
+    Yape y Plin son simulaciones: NO hay transferencias ni cobros reales.
+    Para operaciones de escritura, llama primero a GET /api/auth/csrf y copia
+    `token` en Authorize → csrfHeader. La cookie se guarda en este navegador.
+    Después inicia sesión mediante POST /api/auth/login para rutas privadas.
+    Las rutas del panel requieren el rol indicado; nunca publiques ADMIN_API_KEY
+    en una aplicación de navegador. El checkout visual aún está pendiente.
+servers:
+  - url: /
+    description: Mismo origen que la interfaz Swagger
+tags:
+  - name: Sistema
+  - name: Autenticación
+  - name: Catálogo
+  - name: Administración
+  - name: Pedidos
+  - name: Pagos simulados
+  - name: Despacho
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: coral_session
+      description: Se recibe automáticamente al iniciar sesión. No se establece manualmente desde Swagger.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-TOKEN
+      description: Token de GET /api/auth/csrf; requiere también su cookie.
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [ROLE_USER, ROLE_ADMIN, ROLE_MANAGER, ROLE_WAREHOUSE] }
+    Variant:
+      type: object
+      properties:
+        id: { type: integer }
+        size: { type: string }
+        color: { type: string }
+        sku: { type: string }
+        stock: { type: integer }
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        basePrice: { type: number, description: Precio final en PEN con IGV incluido, example: 118 }
+        categoryId: { type: integer }
+        categoryName: { type: string }
+        brandName: { type: string, nullable: true }
+        imageUrl: { type: string, format: uri }
+        isActive: { type: boolean }
+        totalStock: { type: integer }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/Variant' }
+    ProductInput:
+      type: object
+      required: [name, basePrice, categoryId, imageUrl, variants]
+      properties:
+        name: { type: string, example: Polo Coral }
+        description: { type: string, example: Algodón peruano }
+        basePrice: { type: number, example: 118 }
+        categoryId: { type: integer, example: 1 }
+        brandId: { type: integer, nullable: true }
+        imageUrl: { type: string, format: uri, example: 'https://example.com/polo.jpg' }
+        isActive: { type: boolean, default: true }
+        variants:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sizeId, colorId, sku, stock]
+            properties:
+              sizeId: { type: integer, example: 1 }
+              colorId: { type: integer, example: 1 }
+              sku: { type: string, example: POLO-XS-NEG }
+              stock: { type: integer, minimum: 0, example: 10 }
+    Checkout:
+      type: object
+      required: [items, recipientName, phone, address, city, region]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [variantId, quantity]
+            properties:
+              variantId: { type: integer, example: 1 }
+              quantity: { type: integer, minimum: 1, maximum: 5, example: 2 }
+        recipientName: { type: string, example: Ana Pérez }
+        phone: { type: string, example: '999888777' }
+        address: { type: string, example: Av. Ejemplo 123 }
+        city: { type: string, example: Lima }
+        region: { type: string, example: Lima }
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [PENDING, PAID, PREPARED, SHIPPED, DELIVERED, CANCELLED, EXPIRED] }
+        subtotal: { type: number, description: Valor sin IGV }
+        igvAmount: { type: number, description: IGV incluido en el total }
+        totalAmount: { type: number, description: Precio final con IGV }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    Payment:
+      type: object
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        method: { type: string, enum: [YAPE, PLIN] }
+        reference: { type: string }
+        status: { type: string, enum: [SUBMITTED, APPROVED, REJECTED] }
+  parameters:
+    orderId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    productId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  responses:
+    BadRequest:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Sesión o clave administrativa necesaria
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Falta CSRF o permisos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Stock insuficiente, duplicado o transición de estado inválida
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+paths:
+  /api/health:
+    get:
+      tags: [Sistema]
+      summary: Verificar conexión con PostgreSQL
+      responses:
+        '200': { description: Conectado }
+        '500': { description: Sin conexión con la base de datos }
+  /api/auth/csrf:
+    get:
+      tags: [Autenticación]
+      summary: Obtener token CSRF y cookie para solicitudes de escritura
+      responses:
+        '200':
+          description: Token generado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+  /api/auth/register:
+    post:
+      tags: [Autenticación]
+      summary: Registrar cliente
+      security: [{ csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password]
+              properties:
+                username: { type: string, example: anaperez }
+                email: { type: string, example: ana@example.com }
+                password: { type: string, format: password, example: UnaClaveSegura123 }
+      responses:
+        '201': { description: Cuenta creada }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión y guardar cookie HttpOnly
+      security: [{ csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: ana@example.com }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Cuenta autenticada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Consultar la sesión actual
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Cuenta actual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar sesión
+      security: [{ session: [], csrfHeader: [] }]
+      responses:
+        '204': { description: Sesión cerrada }
+  /api/categories:
+    get:
+      tags: [Catálogo]
+      summary: Listar categorías
+      responses:
+        '200': { description: Categorías }
+    post:
+      tags: [Administración]
+      summary: Crear categoría (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Mujer }
+                description: { type: string }
+      responses:
+        '201': { description: Categoría creada }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/categories/{id}:
+    parameters: [{ $ref: '#/components/parameters/productId' }]
+    put:
+      tags: [Administración]
+      summary: Editar categoría (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '200': { description: Categoría actualizada }
+    delete:
+      tags: [Administración]
+      summary: Eliminar categoría sin productos (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      responses:
+        '204': { description: Categoría eliminada }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/products:
+    get:
+      tags: [Catálogo]
+      summary: Listar productos publicados
+      parameters:
+        - { name: categoryId, in: query, schema: { type: integer } }
+        - { name: size, in: query, schema: { type: string }, example: M }
+        - { name: color, in: query, schema: { type: string }, example: Negro }
+        - { name: inStock, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+  /api/products/{id}:
+    parameters: [{ $ref: '#/components/parameters/productId' }]
+    get:
+      tags: [Catálogo]
+      summary: Consultar producto y variantes
+      responses:
+        '200':
+          description: Producto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { description: Producto no encontrado }
+  /api/admin/catalog-options:
+    get:
+      tags: [Administración]
+      summary: Consultar tallas, colores y marcas (ADMIN)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Opciones de catálogo }
+  /api/admin/products:
+    get:
+      tags: [Administración]
+      summary: Listar todos los productos (ADMIN)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Productos publicados y ocultos }
+    post:
+      tags: [Administración]
+      summary: Crear producto y variantes (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/admin/products/{id}:
+    parameters: [{ $ref: '#/components/parameters/productId' }]
+    get:
+      tags: [Administración]
+      summary: Detalle de producto, incluso no publicado (ADMIN)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Producto }
+    put:
+      tags: [Administración]
+      summary: Actualizar producto; SKU existente conserva ID y stock (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '200': { description: Producto actualizado }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Administración]
+      summary: Despublicar producto (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      responses:
+        '204': { description: Producto despublicado }
+  /api/admin/products/{id}/variants/{variantId}/stock:
+    patch:
+      tags: [Administración]
+      summary: Establecer stock de variante (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/productId' }
+        - { name: variantId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stock]
+              properties:
+                stock: { type: integer, minimum: 0, example: 10 }
+      responses:
+        '200': { description: Stock actualizado }
+  /api/orders:
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos del personal (ADMIN/MANAGER/WAREHOUSE)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Pedidos }
+    post:
+      tags: [Pedidos]
+      summary: Registrar pedido y reservar stock 24 horas
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Checkout' }
+      responses:
+        '201':
+          description: Pedido pendiente con IGV incluido y existencias reservadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/orders/mine:
+    get:
+      tags: [Pedidos]
+      summary: Consultar mis pedidos
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Historial propio }
+  /api/orders/{id}:
+    parameters: [{ $ref: '#/components/parameters/orderId' }]
+    get:
+      tags: [Pedidos]
+      summary: Consultar detalle del pedido propio o del personal
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Pedido con artículos y datos de entrega
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { description: Inexistente o ajeno }
+  /api/orders/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/orderId' }]
+    post:
+      tags: [Pedidos]
+      summary: Cancelar pedido pendiente y devolver stock
+      security: [{ session: [], csrfHeader: [] }]
+      responses:
+        '200': { description: Pedido cancelado }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/orders/{id}/payment:
+    parameters: [{ $ref: '#/components/parameters/orderId' }]
+    get:
+      tags: [Pagos simulados]
+      summary: Consultar referencia simulada propia
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Pago simulado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+    post:
+      tags: [Pagos simulados]
+      summary: Registrar o corregir referencia ficticia de Yape/Plin
+      security: [{ session: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method, reference]
+              properties:
+                method: { type: string, enum: [YAPE, PLIN], example: YAPE }
+                reference: { type: string, example: SIM-001 }
+      responses:
+        '201':
+          description: Referencia guardada; pendiente de revisión manual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/admin/payments:
+    get:
+      tags: [Pagos simulados]
+      summary: Listar referencias para validar (ADMIN/MANAGER)
+      security: [{ session: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [SUBMITTED, APPROVED, REJECTED, ALL] } }
+      responses:
+        '200': { description: Pagos simulados }
+  /api/admin/payments/{id}/review:
+    post:
+      tags: [Pagos simulados]
+      summary: Aprobar o rechazar referencia ficticia (ADMIN/MANAGER)
+      security: [{ session: [], csrfHeader: [] }]
+      parameters: [{ $ref: '#/components/parameters/orderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+      responses:
+        '200': { description: Revisión completada }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/orders/{id}/status:
+    put:
+      tags: [Despacho]
+      summary: Transición PAID → PREPARED → SHIPPED → DELIVERED
+      security: [{ session: [], csrfHeader: [] }]
+      parameters: [{ $ref: '#/components/parameters/orderId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [PREPARED, SHIPPED, DELIVERED] }
+                carrier: { type: string, example: Courier local }
+                trackingNumber: { type: string, example: ABC-123 }
+      responses:
+        '200': { description: Estado actualizado }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/orders/{id}/dispatch:
+    get:
+      tags: [Despacho]
+      summary: Consultar preparación y datos de envío del pedido propio
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/orderId' }]
+      responses:
+        '200': { description: Despacho o null si aún no se preparó }
+  /api/users:
+    get:
+      tags: [Administración]
+      summary: Listar usuarios y roles (ADMIN)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Usuarios }
+  /api/users/{id}/role:
+    put:
+      tags: [Administración]
+      summary: Cambiar rol de usuario (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      parameters: [{ $ref: '#/components/parameters/productId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roleId]
+              properties:
+                roleId: { type: integer, description: '1 ADMIN, 2 USER, 3 MANAGER, 4 WAREHOUSE' }
+      responses:
+        '200': { description: Rol actualizado }
+  /api/stats/overview:
+    get:
+      tags: [Administración]
+      summary: Resumen de clientes, catálogo y pedidos (ADMIN)
+      security: [{ session: [] }]
+      responses:
+        '200': { description: Métricas; ingresos solo con pago aprobado }

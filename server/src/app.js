@@ -7,12 +7,17 @@ import { HttpError } from "./validation.js";
 import { orders } from "./orders.js";
 import { payments, adminPayments } from "./payments.js";
 import { dispatch } from "./dispatch.js";
+import { openapi, swaggerUi } from "./docs.js";
 
 export const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
 app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: false, limit: "100kb" }));
+app.get("/api/openapi.json", (_req, res) => res.json(openapi));
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, {
+  swaggerOptions: { withCredentials: true },
+}));
 app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
