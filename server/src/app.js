@@ -2,7 +2,7 @@ import express from "express";
 import { auth, requireCsrf, requireUser, requireRole, userAdmin } from "./auth.js";
 import { adminAccess, categoriesAdmin, statsAdmin } from "./admin.js";
 import { pool } from "./db/pool.js";
-import { adminProducts, publicProducts } from "./products.js";
+import { adminProducts, productVisibility, publicProducts } from "./products.js";
 import { HttpError } from "./validation.js";
 import { orders } from "./orders.js";
 import { payments, adminPayments } from "./payments.js";
@@ -23,6 +23,7 @@ app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
 app.use("/api/admin/cj", requireUser, requireRole("ROLE_ADMIN"), cj);
+app.use("/api/admin/products", requireUser, requireRole("ROLE_ADMIN"), productVisibility);
 app.use("/api/stats", statsAdmin);
 
 app.get("/api/health", async (_req, res) => {

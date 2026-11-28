@@ -432,6 +432,29 @@ paths:
       security: [{ session: [], csrfHeader: [] }]
       responses:
         '204': { description: Producto despublicado }
+  /api/admin/products/{id}/visibility:
+    patch:
+      tags: [Administración]
+      summary: Publicar u ocultar un producto sin modificar su stock (ADMIN)
+      description: Los borradores no aparecen en el catálogo público. El stock se administra por separado y no se sincroniza con CJ.
+      security: [{ session: [], csrfHeader: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/productId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean, description: true para publicar; false para ocultar }
+      responses:
+        '200': { description: ID y visibilidad actualizada }
+        '400': { description: Valor de visibilidad inválido }
+        '401': { description: Se requiere sesión }
+        '403': { description: Se requiere rol administrador y token CSRF }
+        '404': { description: Producto no encontrado }
   /api/admin/products/{id}/variants/{variantId}/stock:
     patch:
       tags: [Administración]

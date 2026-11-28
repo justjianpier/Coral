@@ -1,4 +1,5 @@
 import { Package, Plus, Search } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   AdminBadge,
@@ -10,11 +11,36 @@ import {
 import { primaryButtonStyles } from "../components/admin-styles";
 import { secondaryButtonStyles } from "../components/admin-styles";
 import { useProducts } from "../hooks/use-products";
+import { productsService } from "../services/products-service";
 
 const SKELETONS = Array.from({ length: 5 }, (_, index) => index);
 
 export function Products() {
-  const { products, loading, error } = useProducts();
+  const { products, loading, error, updateProduct } = useProducts();
+  const [pendingId, setPendingId] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function toggleVisibility(product) {
+    const nextActive = !product.isActive;
+    const warning = nextActive && product.totalStock === 0
+      ? "This product has zero local stock and will appear out of stock. "
+      : "";
+    const action = nextActive ? "Publish" : "Hide";
+    if (!window.confirm(`${warning}${action} "${product.name}" ${nextActive ? "in" : "from"} the storefront?`)) return;
+    setPendingId(product.id);
+    setActionError("");
+    setMessage("");
+    try {
+      const updated = await productsService.updateVisibility(product.id, nextActive);
+      updateProduct(product.id, { isActive: updated.isActive });
+      setMessage(`"${product.name}" ${updated.isActive ? "published" : "hidden"} successfully.`);
+    } catch (requestError) {
+      setActionError(requestError.message);
+    } finally {
+      setPendingId(null);
+    }
+  }
 
   if (error) return <ErrorState error={error} />;
 
@@ -33,6 +59,9 @@ export function Products() {
           </Link>
         </div>}
       />
+
+      {actionError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{actionError}</p>}
+      {message && <p role="status" className="mb-4 rounded-xl bg-green-50 p-4 text-sm text-green-700">{message}</p>}
 
       <AdminPanel>
         <div className="flex items-center justify-between border-b border-stone-200/80 px-5 py-4 sm:px-7">
@@ -53,7 +82,7 @@ export function Products() {
           <>
             <div className="divide-y divide-stone-100 md:hidden">
               {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.id} product={product} pending={pendingId !== null} onToggle={() => toggleVisibility(product)} />
               ))}
             </div>
 
@@ -67,6 +96,7 @@ export function Products() {
                     <th className="px-6 py-4">Category</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4">Inventory</th>
+                    <th className="px-6 py-4">Visibility</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
@@ -84,6 +114,12 @@ export function Products() {
                       <td className="px-6 py-4">
                         <Link to={`/admin/products/${product.id}/stock`} className="font-bold text-[#e94727] hover:underline">Manage stock</Link>
                       </td>
+                      <td className="px-6 py-4">
+                        <button type="button" disabled={pendingId !== null} onClick={() => toggleVisibility(product)}
+                          className="font-bold text-[#e94727] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+                          {pendingId === product.id ? "Saving..." : product.isActive ? "Hide" : "Publish"}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -99,7 +135,7 @@ export function Products() {
   );
 }
 
-function ProductCard({ product }) {
+function ProductCard({ product, pending, onToggle }) {
   return (
     <article className="p-5">
       <div className="flex items-start justify-between gap-4">
@@ -110,9 +146,13 @@ function ProductCard({ product }) {
         </div>
         <AdminBadge value={product.isActive ? "ACTIVE" : "INACTIVE"} label={product.isActive ? "Active" : "Inactive"} />
       </div>
-      <div className="mt-5 flex items-center justify-between gap-4 border-t border-stone-100 pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-4">
         <p className="text-lg font-black text-slate-950">S/ {product.basePrice?.toFixed(2)}</p>
         <Link to={`/admin/products/${product.id}/stock`} className="text-sm font-bold text-[#e94727] hover:underline">Manage stock</Link>
+        <button type="button" disabled={pending} onClick={onToggle}
+          className="text-sm font-bold text-[#e94727] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+          {product.isActive ? "Hide" : "Publish"}
+        </button>
       </div>
     </article>
   );

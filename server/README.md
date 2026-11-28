@@ -38,6 +38,12 @@ que Coral guarda precios finales en PEN con IGV incluido. El stock local
 **no se sincroniza** con CJ y los pedidos **no se envían** automáticamente al
 proveedor: confirma disponibilidad y envío antes de aceptar ventas.
 
+Al importar puedes elegir **Import as draft** o **Import and publish**; la segunda
+opción solicita confirmación antes de mostrar el producto en la tienda. Los
+borradores se pueden publicar más tarde desde `/admin/products` con **Publish**,
+y los publicados se pueden ocultar con **Hide**. Estas acciones cambian
+únicamente la visibilidad, no el stock ni los datos en CJ.
+
 ### Autenticación
 
 Configura `SESSION_SECRET` (al menos 32 caracteres aleatorios). Para crear la

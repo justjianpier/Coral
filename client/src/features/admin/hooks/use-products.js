@@ -35,5 +35,7 @@ export function useProducts() {
     products,
     loading,
     error,
+    updateProduct: (id, changes) => setProducts((current) =>
+      current.map((product) => product.id === id ? { ...product, ...changes } : product)),
   };
 }

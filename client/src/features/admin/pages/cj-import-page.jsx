@@ -20,7 +20,7 @@ export function CjImportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [product, setProduct] = useState(null);
-  const [form, setForm] = useState({ name: "", description: "", basePrice: "", categoryId: "", isActive: false });
+  const [form, setForm] = useState({ name: "", description: "", basePrice: "", categoryId: "" });
   const [selected, setSelected] = useState({});
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function CjImportPage() {
       const data = await productsService.getCjProduct(pid);
       setProduct(data);
       setSelected({});
-      setForm({ name: data.name.slice(0, 180), description: "", basePrice: "", categoryId: "", isActive: false });
+      setForm({ name: data.name.slice(0, 180), description: "", basePrice: "", categoryId: "" });
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -82,6 +82,7 @@ export function CjImportPage() {
   async function importProduct(event) {
     event.preventDefault();
     if (busy || !product) return;
+    const publish = event.nativeEvent.submitter?.value === "publish";
     const variants = Object.values(selected);
     if (!variants.length) {
       setError("Select at least one CJ variant.");
@@ -92,12 +93,20 @@ export function CjImportPage() {
       setError("Each imported variant must have a distinct size/color combination.");
       return;
     }
+    if (publish) {
+      const hasZeroStock = variants.some((variant) => Number(variant.stock) === 0);
+      const warning = hasZeroStock
+        ? "Some selected variants have zero local stock and will appear out of stock. "
+        : "";
+      if (!window.confirm(`${warning}Publish this product in the storefront now? Confirm the selling price and local stock first.`)) return;
+    }
     setBusy(true);
     setError("");
     try {
       await productsService.importCj({
         pid: product.pid,
         ...form,
+        isActive: publish,
         name: form.name.trim(),
         basePrice: Number(form.basePrice),
         categoryId: Number(form.categoryId),
@@ -121,7 +130,7 @@ export function CjImportPage() {
       <AdminPageHeader eyebrow="Catalog · CJdropshipping" title="Import a product" description="Search CJ, review its images and variants, then set Coral's selling price and inventory." />
 
       <p className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900">
-        CJ supplier prices are in USD. Set Coral's selling price in soles (PEN, IGV included). Stock is entered manually and will not sync with CJ. Imports are saved as drafts unless you choose to publish.
+        CJ supplier prices are in USD. Set Coral's selling price in soles (PEN, IGV included). Stock is entered manually and will not sync with CJ. Choose whether to save a draft or publish it now.
       </p>
       {categoriesError || optionsError || error ? <p role="alert" className="mb-6 rounded-xl bg-red-50 px-5 py-4 text-sm text-red-700">{categoriesError || optionsError || error}</p> : null}
 
@@ -220,13 +229,12 @@ export function CjImportPage() {
             </div>
           </AdminPanel>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5">
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-900">
-              <input type="checkbox" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} className="h-5 w-5 accent-[#ff5331]" />
-              Publish in storefront now
-            </label>
-            <button type="submit" disabled={busy || !options || product.alreadyImported || !product.variants.length} className={primaryButtonStyles}>
-              {busy ? "Importing..." : "Import to Coral"}
+          <div className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-stone-200 bg-white p-5">
+            <button type="submit" name="visibility" value="draft" disabled={busy || !options || product.alreadyImported || !product.variants.length} className={secondaryButtonStyles}>
+              {busy ? "Importing..." : "Import as draft"}
+            </button>
+            <button type="submit" name="visibility" value="publish" disabled={busy || !options || product.alreadyImported || !product.variants.length} className={primaryButtonStyles}>
+              {busy ? "Importing..." : "Import and publish"}
             </button>
           </div>
         </form>
