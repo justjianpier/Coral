@@ -25,6 +25,23 @@ aleatoria y privada. `db:seed` agrega categorías, tallas, colores y la marca
 Coral; no inserta productos ficticios. Los comandos de migración y seed son
 repetibles. Pruebas: `npm test`.
 
+### Autenticación
+
+Configura `SESSION_SECRET` (al menos 32 caracteres aleatorios). Para crear la
+primera cuenta administrativa, después de ejecutar la migración, define
+`ADMIN_EMAIL`, `ADMIN_USERNAME` y `ADMIN_PASSWORD` (mínimo 12 caracteres)
+como variables de entorno, ejecuta `npm run admin:create` y retira la
+contraseña del entorno después. El comando no altera cuentas existentes.
+
+`GET /api/auth/csrf` devuelve `{ token }` y establece una cookie. Para
+`POST`, `PUT`, `PATCH` y `DELETE` envía ese token en `X-CSRF-TOKEN` junto
+con las cookies de la sesión. `POST /api/auth/register` crea clientes;
+`POST /api/auth/login` acepta `email` y `password` (JSON o formulario)
+y establece una cookie HttpOnly; `GET /api/auth/me` verifica la sesión;
+`POST /api/auth/logout` la cierra. Las sesiones caducan en siete días.
+Solo el administrador puede consultar `/api/users` o cambiar roles con
+`PUT /api/users/:id/role`. El panel de React ya utiliza estas rutas de auth.
+
 ## API
 
 | Método | Ruta | Uso |

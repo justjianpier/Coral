@@ -1,12 +1,18 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
+import { auth, requireCsrf, requireUser, requireRole, userAdmin } from "./auth.js";
 import { pool } from "./db/pool.js";
 import { adminProducts, publicProducts } from "./products.js";
 import { HttpError } from "./validation.js";
 
 export const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
 app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
+app.use("/api/auth", auth);
+app.use(requireCsrf);
+app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
 
 app.get("/api/health", async (_req, res) => {
   await pool.query("SELECT 1");
