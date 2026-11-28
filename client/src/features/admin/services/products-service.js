@@ -9,6 +9,8 @@ export const productsService = {
   create: (product) => api.post("/admin/products", product),
   updateStock: (productId, variantId, stock) =>
     api.patch(`/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/stock`, { stock }),
+  updatePrice: (productId, variantId, price) =>
+    api.patch(`/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/price`, { price }),
   updateVisibility: (id, isActive) =>
     api.patch(`/admin/products/${encodeURIComponent(id)}/visibility`, { isActive }),
   searchCj: (keyword, page) => api.get(`/admin/cj/search?${new URLSearchParams({ keyword, page })}`),

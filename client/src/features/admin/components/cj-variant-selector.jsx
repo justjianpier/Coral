@@ -98,7 +98,7 @@ export function CjVariantSelector({ product, selected, options, onToggle, onUpda
                           <span className="mt-1 block text-xs font-normal text-slate-500">SKU {variant.sku} · CJ ${variant.supplierPrice}</span>
                         </span>
                       </label>
-                      {chosen && <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                      {chosen && <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                           <label className="text-xs font-bold text-slate-700">Coral size
                             <select value={chosen.sizeId} disabled={disabled}
@@ -132,7 +132,12 @@ export function CjVariantSelector({ product, selected, options, onToggle, onUpda
                             value={chosen.stock} onChange={(event) => onUpdate(variant.vid, "stock", event.target.value)}
                             className={`${fieldStyles} mt-1`} />
                         </label>
-                        {editor?.vid === variant.vid && <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 sm:col-span-3">
+                        <label className="text-xs font-bold text-slate-700">Selling price (PEN, optional)
+                          <input type="number" min="0.01" max="9999999999.99" step="0.01" disabled={disabled}
+                            value={chosen.price ?? ""} onChange={(event) => onUpdate(variant.vid, "price", event.target.value)}
+                            placeholder="Use general price" className={`${fieldStyles} mt-1`} />
+                        </label>
+                        {editor?.vid === variant.vid && <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 sm:col-span-2 lg:col-span-4">
                           <label className="text-xs font-bold text-slate-700">
                             New {editor.kind === "colors" ? "color" : "size"} (review before saving)
                             <input type="text" maxLength={editor.kind === "colors" ? 80 : 30} value={editor.name}

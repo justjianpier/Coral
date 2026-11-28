@@ -1,19 +1,24 @@
 import { Router } from "express";
 import { requireRole, requireUser } from "./auth.js";
 import { pool } from "./db/pool.js";
-import { HttpError, positiveId, validateProduct } from "./validation.js";
+import { HttpError, positiveId, validatePrice, validateProduct } from "./validation.js";
 
 const productColumns = `
   SELECT p.id, p.name, p.description, p.base_price AS "basePrice",
          p.image_url AS "imageUrl", p.is_active AS "isActive",
          p.category_id AS "categoryId", c.name AS "categoryName",
          p.brand_id AS "brandId", b.name AS "brandName",
-         COALESCE(stock.total, 0) AS "totalStock"
+         COALESCE(stock.total, 0) AS "totalStock",
+         COALESCE(stock.min_price, p.base_price) AS "minPrice",
+         COALESCE(stock.max_price, p.base_price) AS "maxPrice"
   FROM products p
   JOIN categories c ON c.id = p.category_id
   LEFT JOIN brands b ON b.id = p.brand_id
   LEFT JOIN LATERAL (
-    SELECT SUM(v.stock) AS total FROM product_variants v WHERE v.product_id = p.id
+    SELECT SUM(v.stock) AS total,
+           MIN(COALESCE(v.price, p.base_price)) AS min_price,
+           MAX(COALESCE(v.price, p.base_price)) AS max_price
+    FROM product_variants v WHERE v.product_id = p.id
   ) stock ON TRUE
 `;
 
@@ -22,6 +27,8 @@ function mapProduct(row) {
     ...row,
     basePrice: Number(row.basePrice),
     totalStock: Number(row.totalStock),
+    minPrice: Number(row.minPrice),
+    maxPrice: Number(row.maxPrice),
   };
 }
 
@@ -32,7 +39,7 @@ async function findProduct(id, includeInactive = false) {
   );
   if (!result.rowCount) throw new HttpError(404, "Product not found.");
   const variants = await pool.query(
-    `SELECT v.id, v.sku, v.stock, v.size_id AS "sizeId", s.name AS size,
+    `SELECT v.id, v.sku, v.stock, v.price, v.size_id AS "sizeId", s.name AS size,
             v.color_id AS "colorId", c.name AS color
      FROM product_variants v
      JOIN sizes s ON s.id = v.size_id
@@ -40,7 +47,15 @@ async function findProduct(id, includeInactive = false) {
      WHERE v.product_id = $1 ORDER BY s.id, c.id`,
     [id],
   );
-  return { ...mapProduct(result.rows[0]), variants: variants.rows };
+  const product = mapProduct(result.rows[0]);
+  return {
+    ...product,
+    variants: variants.rows.map((variant) => ({
+      ...variant,
+      price: variant.price == null ? null : Number(variant.price),
+      effectivePrice: variant.price == null ? product.basePrice : Number(variant.price),
+    })),
+  };
 }
 
 export const publicProducts = Router();
@@ -148,9 +163,9 @@ adminProducts.post("/products", async (req, res) => {
     const id = result.rows[0].id;
     for (const variant of product.variants) {
       await client.query(
-        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [id, variant.sizeId, variant.colorId, variant.sku, variant.stock],
+        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock, price)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, variant.sizeId, variant.colorId, variant.sku, variant.stock, variant.price ?? null],
       );
     }
     await client.query("COMMIT");
@@ -206,16 +221,24 @@ adminProducts.put("/products/:id", async (req, res) => {
     }
     for (const variant of product.variants) {
       if (bySku.has(variant.sku)) {
-        // Change stock only via the dedicated endpoint, not a stale edit form.
-        await client.query(
-          "UPDATE product_variants SET size_id = $1, color_id = $2 WHERE id = $3",
-          [variant.sizeId, variant.colorId, bySku.get(variant.sku)],
-        );
+        // Missing price preserves an existing override; null explicitly clears it.
+        // Stock changes only via its dedicated endpoint, not a stale edit form.
+        if (variant.price === undefined) {
+          await client.query(
+            "UPDATE product_variants SET size_id = $1, color_id = $2 WHERE id = $3",
+            [variant.sizeId, variant.colorId, bySku.get(variant.sku)],
+          );
+        } else {
+          await client.query(
+            "UPDATE product_variants SET size_id = $1, color_id = $2, price = $3 WHERE id = $4",
+            [variant.sizeId, variant.colorId, variant.price, bySku.get(variant.sku)],
+          );
+        }
       } else {
         await client.query(
-          `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [id, variant.sizeId, variant.colorId, variant.sku, variant.stock],
+          `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock, price)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [id, variant.sizeId, variant.colorId, variant.sku, variant.stock, variant.price ?? null],
         );
       }
     }
@@ -246,6 +269,18 @@ adminProducts.patch(
     res.json(result.rows[0]);
   },
 );
+
+adminProducts.patch("/products/:id/variants/:variantId/price", async (req, res) => {
+  const id = positiveId(req.params.id);
+  const variantId = positiveId(req.params.variantId);
+  const price = req.body?.price === null ? null : validatePrice(req.body?.price, "Variant price");
+  const result = await pool.query(
+    "UPDATE product_variants SET price = $1 WHERE product_id = $2 AND id = $3 RETURNING id, price",
+    [price, id, variantId],
+  );
+  if (!result.rowCount) throw new HttpError(404, "Variant not found.");
+  res.json({ id: result.rows[0].id, price: result.rows[0].price == null ? null : Number(result.rows[0].price) });
+});
 
 adminProducts.delete("/products/:id", async (req, res) => {
   const result = await pool.query(

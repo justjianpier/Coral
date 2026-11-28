@@ -49,7 +49,7 @@ export function Products() {
       <AdminPageHeader
         eyebrow="Catalog"
         title="Products"
-        description="Import or add products, and manage local stock for each variant."
+        description="Import or add products, and manage local stock and selling prices for each variant."
         actions={<div className="flex flex-wrap gap-3">
           <Link to="/admin/products/import" className={secondaryButtonStyles}>
             <Search className="h-4 w-4" aria-hidden="true" /> Import from CJ
@@ -92,10 +92,10 @@ export function Products() {
                   <tr className="text-[0.66rem] font-black uppercase tracking-[0.14em] text-slate-400">
                     <th className="px-6 py-4">ID</th>
                     <th className="px-6 py-4">Product</th>
-                    <th className="px-6 py-4">Price</th>
+                    <th className="px-6 py-4">General price</th>
                     <th className="px-6 py-4">Category</th>
                     <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Inventory</th>
+                    <th className="px-6 py-4">Variants</th>
                     <th className="px-6 py-4">Visibility</th>
                   </tr>
                 </thead>
@@ -112,7 +112,7 @@ export function Products() {
                         <AdminBadge value={product.isActive ? "ACTIVE" : "INACTIVE"} label={product.isActive ? "Active" : "Inactive"} />
                       </td>
                       <td className="px-6 py-4">
-                        <Link to={`/admin/products/${product.id}/stock`} className="font-bold text-[#e94727] hover:underline">Manage stock</Link>
+                        <Link to={`/admin/products/${product.id}/stock`} className="font-bold text-[#e94727] hover:underline">Manage variants</Link>
                       </td>
                       <td className="px-6 py-4">
                         <button type="button" disabled={pendingId !== null} onClick={() => toggleVisibility(product)}
@@ -147,8 +147,8 @@ function ProductCard({ product, pending, onToggle }) {
         <AdminBadge value={product.isActive ? "ACTIVE" : "INACTIVE"} label={product.isActive ? "Active" : "Inactive"} />
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-4">
-        <p className="text-lg font-black text-slate-950">S/ {product.basePrice?.toFixed(2)}</p>
-        <Link to={`/admin/products/${product.id}/stock`} className="text-sm font-bold text-[#e94727] hover:underline">Manage stock</Link>
+        <p className="text-lg font-black text-slate-950"><span className="block text-xs font-semibold text-slate-500">General price</span>S/ {product.basePrice?.toFixed(2)}</p>
+        <Link to={`/admin/products/${product.id}/stock`} className="text-sm font-bold text-[#e94727] hover:underline">Manage variants</Link>
         <button type="button" disabled={pending} onClick={onToggle}
           className="text-sm font-bold text-[#e94727] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
           {product.isActive ? "Hide" : "Publish"}

@@ -166,7 +166,7 @@ export function CartDropDown({
                           {item.title}
                         </Link>
                         <p className="mt-1 text-xs text-slate-400">
-                          ${item.price.toFixed(2)} each
+                          S/ {item.price.toFixed(2)} each
                         </p>
                       </div>
 
@@ -209,7 +209,7 @@ export function CartDropDown({
                       </div>
 
                       <p className="text-base font-extrabold tabular-nums text-slate-900">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        S/ {(item.price * item.quantity).toFixed(2)}
                       </p>
                     </div>
                   </div>
@@ -226,7 +226,7 @@ export function CartDropDown({
                   </p>
                 </div>
                 <p className="text-2xl font-black tracking-tight tabular-nums text-slate-900">
-                  ${cartTotal.toFixed(2)}
+                  S/ {cartTotal.toFixed(2)}
                 </p>
               </div>
 

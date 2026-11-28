@@ -105,6 +105,7 @@ export function prepareCjImport(body, source) {
       sizeId: positiveId(variant.sizeId),
       colorId: positiveId(variant.colorId),
       stock: variant.stock,
+      ...(Object.hasOwn(variant, "price") ? { price: variant.price } : {}),
       // Internal SKU is stable and fits the 80-character catalog limit.
       sku: `CJ-${createHash("sha256").update(vid).digest("hex")}`,
       cjVariantId: vid,
@@ -144,9 +145,10 @@ cj.post("/import", async (req, res) => {
     const id = result.rows[0].id;
     for (const [index, variant] of product.variants.entries()) {
       await client.query(
-        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock, cj_variant_id)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [id, variant.sizeId, variant.colorId, variant.sku, variant.stock, variants[index].cjVariantId],
+        `INSERT INTO product_variants (product_id, size_id, color_id, sku, stock, cj_variant_id, price)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, variant.sizeId, variant.colorId, variant.sku, variant.stock,
+          variants[index].cjVariantId, variant.price ?? null],
       );
     }
     await client.query("COMMIT");

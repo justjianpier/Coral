@@ -8,6 +8,7 @@ export function ProductStockPage() {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
   const [drafts, setDrafts] = useState({});
+  const [priceDrafts, setPriceDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -20,6 +21,9 @@ export function ProductStockPage() {
         if (cancelled) return;
         setProduct(data);
         setDrafts(Object.fromEntries(data.variants.map((variant) => [variant.id, String(variant.stock)])));
+        setPriceDrafts(Object.fromEntries(data.variants.map((variant) => [
+          variant.id, variant.price == null ? "" : String(variant.price),
+        ])));
       })
       .catch((requestError) => { if (!cancelled) setError(requestError.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -33,7 +37,7 @@ export function ProductStockPage() {
       setError("Enter a nonnegative whole number.");
       return;
     }
-    setSavingId(variantId);
+    setSavingId(`${variantId}:stock`);
     setError("");
     setMessage("");
     try {
@@ -51,35 +55,79 @@ export function ProductStockPage() {
     }
   }
 
+  async function savePrice(event, variantId) {
+    event.preventDefault();
+    const input = priceDrafts[variantId] ?? "";
+    const price = input === "" ? null : Number(input);
+    if (price !== null && (!Number.isFinite(price) || price <= 0 ||
+      price > 9999999999.99 || Math.abs(price * 100 - Math.round(price * 100)) > 0.00001)) {
+      setError("Enter a positive price in PEN with at most two decimals, or leave it blank to use the general price.");
+      return;
+    }
+    setSavingId(`${variantId}:price`);
+    setError("");
+    setMessage("");
+    try {
+      const updated = await productsService.updatePrice(id, variantId, price);
+      setProduct((current) => ({
+        ...current,
+        variants: current.variants.map((variant) => variant.id === variantId
+          ? { ...variant, price: updated.price, effectivePrice: updated.price ?? current.basePrice }
+          : variant),
+      }));
+      setMessage(updated.price == null ? "General price restored for this variant." : "Variant price updated.");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   if (loading) return <p className="p-6 text-slate-500">Loading product...</p>;
   if (!product) return <ErrorState error={error || "Product not found."} />;
 
   return (
     <div className="mx-auto max-w-4xl">
       <Link to="/admin/products" className="mb-5 inline-block text-sm font-bold text-[#e94727] hover:underline">← Back to products</Link>
-      <AdminPageHeader eyebrow="Catalog · Inventory" title={product.name}
-        description="These quantities are stored in Coral. CJ availability is not synchronized; enter only stock you have confirmed." />
+      <AdminPageHeader eyebrow="Catalog · Variants" title={product.name}
+        description={`Manage local stock and optional selling prices in PEN (IGV included). General price: S/ ${product.basePrice.toFixed(2)}. CJ stock and supplier prices do not sync.`} />
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
       {message && <p role="status" className="mb-4 text-sm text-green-700">{message}</p>}
       <AdminPanel className="divide-y divide-stone-100">
         {product.variants.map((variant) => (
-          <form key={variant.id} onSubmit={(event) => save(event, variant.id)}
-            className="flex flex-wrap items-end justify-between gap-4 p-5">
+          <div key={variant.id} className="space-y-4 p-5">
             <div>
               <p className="font-bold text-slate-900">{variant.size} / {variant.color}</p>
-              <p className="text-xs text-slate-500">SKU {variant.sku} · Current stock: {variant.stock}</p>
+              <p className="text-xs text-slate-500">SKU {variant.sku} · Current stock: {variant.stock} · Selling price: S/ {variant.effectivePrice.toFixed(2)}</p>
             </div>
-            <label className="min-w-36 text-sm font-semibold text-slate-700">
-              Local stock
-              <input required type="number" min="0" max="2147483647" step="1"
-                value={drafts[variant.id] ?? ""}
-                onChange={(event) => setDrafts((current) => ({ ...current, [variant.id]: event.target.value }))}
-                className={`${fieldStyles} mt-1`} />
-            </label>
-            <button type="submit" disabled={savingId !== null} className={primaryButtonStyles}>
-              {savingId === variant.id ? "Saving..." : "Save stock"}
-            </button>
-          </form>
+            <div className="grid gap-4 md:grid-cols-2">
+              <form onSubmit={(event) => save(event, variant.id)} className="flex flex-wrap items-end gap-3">
+                <label className="min-w-36 flex-1 text-sm font-semibold text-slate-700">
+                  Local stock
+                  <input required type="number" min="0" max="2147483647" step="1"
+                    value={drafts[variant.id] ?? ""}
+                    onChange={(event) => setDrafts((current) => ({ ...current, [variant.id]: event.target.value }))}
+                    className={`${fieldStyles} mt-1`} />
+                </label>
+                <button type="submit" disabled={savingId !== null} className={primaryButtonStyles}>
+                  {savingId === `${variant.id}:stock` ? "Saving..." : "Save stock"}
+                </button>
+              </form>
+              <form onSubmit={(event) => savePrice(event, variant.id)} className="flex flex-wrap items-end gap-3">
+                <label className="min-w-44 flex-1 text-sm font-semibold text-slate-700">
+                  Variant price (PEN, optional)
+                  <input type="number" min="0.01" max="9999999999.99" step="0.01"
+                    value={priceDrafts[variant.id] ?? ""}
+                    onChange={(event) => setPriceDrafts((current) => ({ ...current, [variant.id]: event.target.value }))}
+                    placeholder="Use general price"
+                    className={`${fieldStyles} mt-1`} />
+                </label>
+                <button type="submit" disabled={savingId !== null} className={primaryButtonStyles}>
+                  {savingId === `${variant.id}:price` ? "Saving..." : "Save price"}
+                </button>
+              </form>
+            </div>
+          </div>
         ))}
       </AdminPanel>
     </div>

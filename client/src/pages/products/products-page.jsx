@@ -17,7 +17,7 @@ export function ProductsPage() {
 
   if (sort === "price-low") {
     visibleProducts = [...visibleProducts].sort(
-      (a, b) => a.basePrice - b.basePrice,
+      (a, b) => a.minPrice - b.minPrice,
     );
   }
 

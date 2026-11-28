@@ -64,6 +64,13 @@ test("import uses only selected CJ variants and locally entered stock", () => {
   assert.equal(product.isActive, false);
   assert.equal(product.imageUrl, source.imageUrl);
   assert.equal(variants[0].cjVariantId, "VAR-1");
+  const withPrice = prepareCjImport({
+    ...input, variants: [{ ...input.variants[0], price: 129.5 }],
+  }, source);
+  assert.equal(withPrice.product.variants[0].price, 129.5);
+  assert.throws(() => prepareCjImport({
+    ...input, variants: [{ ...input.variants[0], price: 0 }],
+  }, source), HttpError);
   assert.throws(() => prepareCjImport({
     ...input, variants: [{ ...input.variants[0], vid: "FAKE" }],
   }, source), (error) => error instanceof HttpError && error.status === 400);

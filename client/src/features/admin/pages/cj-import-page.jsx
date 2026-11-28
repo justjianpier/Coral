@@ -71,7 +71,7 @@ export function CjImportPage() {
     setSelected((current) => {
       const updated = { ...current };
       if (updated[variant.vid]) delete updated[variant.vid];
-      else if (Object.keys(updated).length < 30) updated[variant.vid] = { vid: variant.vid, sizeId: "", colorId: "", stock: "0" };
+      else if (Object.keys(updated).length < 30) updated[variant.vid] = { vid: variant.vid, sizeId: "", colorId: "", stock: "0", price: "" };
       return updated;
     });
   }
@@ -106,6 +106,14 @@ export function CjImportPage() {
       setError("Map a size and color and enter valid local stock for every selected variant, including hidden ones.");
       return;
     }
+    if (variants.some((variant) => variant.price !== "" && (
+      !Number.isFinite(Number(variant.price)) || Number(variant.price) <= 0 ||
+      Number(variant.price) > 9999999999.99 ||
+      Math.abs(Number(variant.price) * 100 - Math.round(Number(variant.price) * 100)) > 0.00001
+    ))) {
+      setError("Each optional variant price must be a positive amount in PEN with at most two decimals.");
+      return;
+    }
     const combinations = variants.map((variant) => `${variant.sizeId}:${variant.colorId}`);
     if (new Set(combinations).size !== combinations.length) {
       setError("Each imported variant must have a distinct size/color combination.");
@@ -128,8 +136,9 @@ export function CjImportPage() {
         name: form.name.trim(),
         basePrice: Number(form.basePrice),
         categoryId: Number(form.categoryId),
-        variants: variants.map(({ vid, sizeId, colorId, stock }) => ({
+        variants: variants.map(({ vid, sizeId, colorId, stock, price }) => ({
           vid, sizeId: Number(sizeId), colorId: Number(colorId), stock: Number(stock),
+          price: price === "" ? null : Number(price),
         })),
       });
       navigate("/admin/products", { replace: true });
@@ -148,7 +157,7 @@ export function CjImportPage() {
       <AdminPageHeader eyebrow="Catalog · CJdropshipping" title="Import a product" description="Search CJ, review its images and variants, then set Coral's selling price and inventory." />
 
       <p className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900">
-        CJ supplier prices are in USD. Set Coral's selling price in soles (PEN, IGV included). Stock is entered manually and will not sync with CJ. Choose whether to save a draft or publish it now.
+        CJ supplier prices are in USD. Set Coral's general selling price in soles (PEN, IGV included); optionally set a different selling price for each variant. Stock is entered manually and will not sync with CJ.
       </p>
       {categoriesError || optionsError || error ? <p role="alert" className="mb-6 rounded-xl bg-red-50 px-5 py-4 text-sm text-red-700">{categoriesError || optionsError || error}</p> : null}
 

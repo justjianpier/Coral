@@ -27,3 +27,15 @@ test("rejects invalid prices and IDs", () => {
   assert.throws(() => positiveId("0"), HttpError);
   assert.throws(() => positiveId(true), HttpError);
 });
+
+test("variant price is optional, can inherit, and must be positive PEN with two decimals", () => {
+  const variant = product.variants[0];
+  assert.deepEqual(validateProduct(product).variants[0], variant);
+  assert.deepEqual(validateProduct({ ...product, variants: [{ ...variant, price: null }] }).variants[0],
+    { ...variant, price: null });
+  assert.deepEqual(validateProduct({ ...product, variants: [{ ...variant, price: "129.50" }] }).variants[0],
+    { ...variant, price: 129.5 });
+  for (const price of [undefined, "", 0, -1, 1.001, "foo", 10000000000, true]) {
+    assert.throws(() => validateProduct({ ...product, variants: [{ ...variant, price }] }), HttpError);
+  }
+});

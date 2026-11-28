@@ -16,6 +16,21 @@ export function positiveId(value) {
   return id;
 }
 
+export function validatePrice(value, label = "Price") {
+  const price = Number(value);
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    value === "" ||
+    !Number.isFinite(price) ||
+    price <= 0 ||
+    price > 9999999999.99 ||
+    Math.abs(price * 100 - Math.round(price * 100)) > 0.00001
+  ) {
+    throw new HttpError(400, `${label} must be a positive amount with at most two decimals.`);
+  }
+  return price;
+}
+
 export function validateProduct(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new HttpError(400, "A product object is required.");
@@ -43,20 +58,7 @@ export function validateProduct(body) {
       "Description and a valid HTTP(S) image URL are required.",
     );
   }
-  const price = Number(basePrice);
-  if (
-    (typeof basePrice !== "number" && typeof basePrice !== "string") ||
-    basePrice === "" ||
-    !Number.isFinite(price) ||
-    price <= 0 ||
-    price > 9999999999.99 ||
-    Math.abs(price * 100 - Math.round(price * 100)) > 0.00001
-  ) {
-    throw new HttpError(
-      400,
-      "Price must be a positive amount with at most two decimals.",
-    );
-  }
+  const price = validatePrice(basePrice);
   if (
     typeof isActive !== "boolean" ||
     !Array.isArray(variants) ||
@@ -95,7 +97,12 @@ export function validateProduct(body) {
     }
     combinations.add(combination);
     skus.add(sku.trim());
-    return { sizeId, colorId, sku: sku.trim(), stock: variant.stock };
+    return {
+      sizeId, colorId, sku: sku.trim(), stock: variant.stock,
+      ...(Object.hasOwn(variant, "price")
+        ? { price: variant.price === null ? null : validatePrice(variant.price, "Variant price") }
+        : {}),
+    };
   });
   return {
     name: name.trim(),

@@ -6,7 +6,7 @@ import { fieldStyles, primaryButtonStyles, secondaryButtonStyles } from "../comp
 import { useCategories } from "../hooks/use-categories";
 import { productsService } from "../services/products-service";
 
-const newVariant = (key) => ({ key, sizeId: "", colorId: "", sku: "", stock: "0" });
+const newVariant = (key) => ({ key, sizeId: "", colorId: "", sku: "", stock: "0", price: "" });
 
 export function ProductForm() {
   const navigate = useNavigate();
@@ -50,8 +50,9 @@ export function ProductForm() {
         imageUrl: form.imageUrl.trim(),
         basePrice: Number(form.basePrice),
         categoryId: Number(form.categoryId),
-        variants: variants.map(({ sizeId, colorId, sku, stock }) => ({
+        variants: variants.map(({ sizeId, colorId, sku, stock, price }) => ({
           sizeId: Number(sizeId), colorId: Number(colorId), sku: sku.trim(), stock: Number(stock),
+          price: price === "" ? null : Number(price),
         })),
       });
       navigate("/admin/products", { replace: true });
@@ -121,7 +122,7 @@ export function ProductForm() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-950">Sizes, colors & stock</h2>
-              <p className="text-sm text-slate-500">Add one row per size and color. SKU must be unique across the catalog.</p>
+              <p className="text-sm text-slate-500">Add one row per size and color. Leave the optional variant price empty to use the general price.</p>
             </div>
             <button type="button" onClick={() => setVariants((current) => [...current, newVariant(Math.max(...current.map((item) => item.key)) + 1)])} className={secondaryButtonStyles}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Add variant
@@ -134,7 +135,7 @@ export function ProductForm() {
                   <h3 className="text-sm font-bold text-slate-700">Variant {index + 1}</h3>
                   <button type="button" disabled={variants.length === 1} onClick={() => setVariants((current) => current.filter((item) => item.key !== variant.key))} aria-label={`Remove variant ${index + 1}`} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                   <Field id={`size-${variant.key}`} label="Size">
                     <select id={`size-${variant.key}`} required value={variant.sizeId} onChange={(event) => updateVariant(variant.key, "sizeId", event.target.value)} className={`${fieldStyles} mt-2`}>
                       <option value="">Select size</option>
@@ -152,6 +153,12 @@ export function ProductForm() {
                   </Field>
                   <Field id={`stock-${variant.key}`} label="Stock">
                     <input id={`stock-${variant.key}`} required type="number" min="0" max="2147483647" step="1" value={variant.stock} onChange={(event) => updateVariant(variant.key, "stock", event.target.value)} className={`${fieldStyles} mt-2`} />
+                  </Field>
+                  <Field id={`price-${variant.key}`} label="Variant price (PEN, optional)" required={false}>
+                    <input id={`price-${variant.key}`} type="number" min="0.01" max="9999999999.99" step="0.01"
+                      value={variant.price} onChange={(event) => updateVariant(variant.key, "price", event.target.value)}
+                      placeholder={form.basePrice ? `General: S/ ${form.basePrice}` : "Use general price"}
+                      className={`${fieldStyles} mt-2`} />
                   </Field>
                 </div>
               </div>

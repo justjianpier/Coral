@@ -28,6 +28,7 @@ export function ProductDetailPage() {
   }
 
   const variant = product.variants.find((item) => item.id === Number(selectedVariantId));
+  const displayedPrice = variant?.effectivePrice ?? product.minPrice;
   const inCart = cart.find((item) => item.id === variant?.id);
   const availableToAdd = variant
     ? Math.max(0, Math.min(MAX_CART_ITEMS, variant.stock) - (inCart?.quantity ?? 0))
@@ -41,7 +42,7 @@ export function ProductDetailPage() {
       productId: product.id,
       title: `${product.name} · ${variant.size} / ${variant.color}`,
       image: product.imageUrl,
-      price: product.basePrice,
+      price: displayedPrice,
       maxQuantity: Math.min(MAX_CART_ITEMS, variant.stock),
     }, selectedQuantity);
     if (added) {
@@ -92,7 +93,7 @@ export function ProductDetailPage() {
               <option value="">Choose a size and color</option>
               {product.variants.map((item) => (
                 <option key={item.id} value={item.id} disabled={item.stock < 1}>
-                  {item.size} / {item.color} — {item.stock > 0 ? `${item.stock} available` : "Out of stock"}
+                  {item.size} / {item.color} — S/ {item.effectivePrice.toFixed(2)} · {item.stock > 0 ? `${item.stock} available` : "Out of stock"}
                 </option>
               ))}
             </select>
@@ -119,7 +120,9 @@ export function ProductDetailPage() {
           ) : null}
 
           <div className="mt-4 flex flex-col gap-4 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-4xl font-extrabold text-gray-900">S/ {product.basePrice.toFixed(2)}</p>
+            <p className="text-4xl font-extrabold text-gray-900">
+              {!variant && product.minPrice !== product.maxPrice ? "From " : ""}S/ {displayedPrice.toFixed(2)}
+            </p>
             <button
               type="button"
               onClick={handleAddToCart}

@@ -85,7 +85,8 @@ orders.post("/", async (req, res) => {
     let totalCents = 0;
     for (const item of checkout.items) {
       const result = await client.query(
-        `SELECT v.id, v.stock, v.sku, p.name, p.base_price, s.name AS size, c.name AS color
+        `SELECT v.id, v.stock, v.sku, p.name,
+                COALESCE(v.price, p.base_price) AS "unitPrice", s.name AS size, c.name AS color
          FROM product_variants v JOIN products p ON p.id = v.product_id
          JOIN sizes s ON s.id = v.size_id JOIN colors c ON c.id = v.color_id
          WHERE v.id = $1 AND p.is_active = TRUE FOR UPDATE OF v`,
@@ -95,7 +96,7 @@ orders.post("/", async (req, res) => {
         throw new HttpError(409, `Variant ${item.variantId} is unavailable or has insufficient stock.`);
       }
       const variant = result.rows[0];
-      const unitCents = fromMoney(variant.base_price);
+      const unitCents = fromMoney(variant.unitPrice);
       totalCents += unitCents * item.quantity;
       lines.push({ ...item, ...variant, unitCents });
     }

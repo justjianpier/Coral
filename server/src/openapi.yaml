@@ -55,6 +55,8 @@ components:
         color: { type: string }
         sku: { type: string }
         stock: { type: integer }
+        price: { type: number, nullable: true, description: Precio propio de venta en PEN con IGV; null usa el precio general }
+        effectivePrice: { type: number, description: Precio de venta aplicado a esta variante en PEN con IGV }
     Product:
       type: object
       properties:
@@ -62,6 +64,8 @@ components:
         name: { type: string }
         description: { type: string }
         basePrice: { type: number, description: Precio final en PEN con IGV incluido, example: 118 }
+        minPrice: { type: number, description: Menor precio efectivo entre las variantes }
+        maxPrice: { type: number, description: Mayor precio efectivo entre las variantes }
         categoryId: { type: integer }
         categoryName: { type: string }
         brandName: { type: string, nullable: true }
@@ -93,6 +97,7 @@ components:
               colorId: { type: integer, example: 1 }
               sku: { type: string, example: POLO-XS-NEG }
               stock: { type: integer, minimum: 0, example: 10 }
+              price: { type: number, nullable: true, exclusiveMinimum: 0, description: Precio final opcional en PEN con IGV; null usa el precio general. En PUT, omitir conserva el precio existente }
     CjImportInput:
       type: object
       required: [pid, name, basePrice, categoryId, variants]
@@ -115,6 +120,7 @@ components:
               sizeId: { type: integer }
               colorId: { type: integer }
               stock: { type: integer, minimum: 0, description: Stock confirmado y administrado localmente; no se sincroniza con CJ }
+              price: { type: number, nullable: true, exclusiveMinimum: 0, description: Precio de venta opcional en PEN con IGV; null usa el precio general. No es el costo de CJ en USD }
     Checkout:
       type: object
       required: [items, recipientName, phone, address, city, region]
@@ -429,7 +435,7 @@ paths:
   /api/admin/cj/import:
     post:
       tags: [CJdropshipping]
-      summary: Importar variantes seleccionadas con stock local (ADMIN)
+      summary: Importar variantes seleccionadas con stock local y precio opcional (ADMIN)
       description: Se vuelve a consultar CJ para verificar variantes. No sincroniza stock ni envía pedidos a CJ.
       security: [{ session: [], csrfHeader: [] }]
       requestBody:
@@ -508,6 +514,27 @@ paths:
                 stock: { type: integer, minimum: 0, example: 10 }
       responses:
         '200': { description: Stock actualizado }
+  /api/admin/products/{id}/variants/{variantId}/price:
+    patch:
+      tags: [Administración]
+      summary: Establecer o quitar el precio propio de venta de una variante (ADMIN)
+      security: [{ session: [], csrfHeader: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/productId' }
+        - { name: variantId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price]
+              properties:
+                price: { type: number, nullable: true, exclusiveMinimum: 0, description: Precio final en PEN con IGV; null restablece el precio general }
+      responses:
+        '200': { description: Precio de variante actualizado }
+        '400': { description: Precio inválido }
+        '404': { description: Variante no encontrada }
   /api/orders:
     get:
       tags: [Pedidos]
@@ -526,7 +553,7 @@ paths:
             schema: { $ref: '#/components/schemas/Checkout' }
       responses:
         '201':
-          description: Pedido pendiente con IGV incluido y existencias reservadas
+          description: Pedido calculado con el precio de cada variante (o el general si no tiene precio propio), IGV incluido y existencias reservadas
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
