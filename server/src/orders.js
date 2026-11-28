@@ -131,7 +131,7 @@ orders.get("/mine", async (req, res) => {
   const result = await pool.query(`${orderColumns} WHERE o.user_id = $1 ORDER BY o.created_at DESC`, [req.user.id]);
   res.json(result.rows.map(formatOrder));
 });
-orders.get("/", requireRole("ROLE_ADMIN", "ROLE_MANAGER"), async (_req, res) => {
+orders.get("/", requireRole("ROLE_ADMIN", "ROLE_MANAGER", "ROLE_WAREHOUSE"), async (_req, res) => {
   const result = await pool.query(`${orderColumns} ORDER BY o.created_at DESC`);
   res.json(result.rows.map(formatOrder));
 });

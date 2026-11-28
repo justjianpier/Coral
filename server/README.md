@@ -68,6 +68,15 @@ listar `GET /api/admin/payments?status=SUBMITTED` y aprobar/rechazar mediante
 el cliente puede corregir y reenviar la referencia antes de que venza la
 reserva. No envíes datos reales de pago ni comprobantes sensibles.
 
+### Despacho
+
+El personal ADMIN/MANAGER/WAREHOUSE actualiza
+`PUT /api/orders/:id/status` con `{ "status": "PREPARED" }`, luego
+`{ "status": "SHIPPED", "carrier": "Operador", "trackingNumber": "ABC-123" }`
+y por último `{ "status": "DELIVERED" }`. Solo un pedido `PAID` puede
+prepararse. El cliente consulta `GET /api/orders/:id/dispatch` para ver
+el seguimiento; no se integra ninguna empresa de transporte real.
+
 ## API
 
 | Método | Ruta | Uso |
