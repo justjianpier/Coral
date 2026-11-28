@@ -119,7 +119,7 @@ export function ProductDetailPage() {
           ) : null}
 
           <div className="mt-4 flex flex-col gap-4 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-4xl font-extrabold text-gray-900">${product.basePrice.toFixed(2)}</p>
+            <p className="text-4xl font-extrabold text-gray-900">S/ {product.basePrice.toFixed(2)}</p>
             <button
               type="button"
               onClick={handleAddToCart}

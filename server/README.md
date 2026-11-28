@@ -25,6 +25,19 @@ expongas en el frontend. `db:seed` agrega categorías, tallas, colores y la marc
 Coral; no inserta productos ficticios. Los comandos de migración y seed son
 repetibles. Pruebas: `npm test`.
 
+### Importación desde CJdropshipping
+
+Para habilitarla, obtén una clave de API de CJ y define `CJ_API_KEY` en
+`server/.env` (nunca en `client/`). Ejecuta de nuevo `npm run db:migrate` para
+agregar los identificadores de CJ a la base de datos. En el panel de
+administración, abre `/admin/products/import`: solo un usuario `ROLE_ADMIN`
+puede buscar productos, revisar variantes e importar las elegidas. Se comprueba
+de nuevo el producto en CJ antes de guardar; el stock, los precios de venta
+y la publicación se administran en Coral. CJ muestra costos en USD, mientras
+que Coral guarda precios finales en PEN con IGV incluido. El stock local
+**no se sincroniza** con CJ y los pedidos **no se envían** automáticamente al
+proveedor: confirma disponibilidad y envío antes de aceptar ventas.
+
 ### Autenticación
 
 Configura `SESSION_SECRET` (al menos 32 caracteres aleatorios). Para crear la
