@@ -10,7 +10,8 @@ info:
     `token` en Authorize → csrfHeader. La cookie se guarda en este navegador.
     Después inicia sesión mediante POST /api/auth/login para rutas privadas.
     Las rutas del panel requieren el rol indicado; nunca publiques ADMIN_API_KEY
-    en una aplicación de navegador. El checkout visual aún está pendiente.
+    en una aplicación de navegador. Las referencias de pago deben ser inventadas
+    y empezar por SIM-; nunca envíes comprobantes ni datos bancarios reales.
 servers:
   - url: /
     description: Mismo origen que la interfaz Swagger
@@ -19,7 +20,6 @@ tags:
   - name: Autenticación
   - name: Catálogo
   - name: Administración
-  - name: CJdropshipping
   - name: Pedidos
   - name: Pagos simulados
   - name: Despacho
@@ -98,29 +98,6 @@ components:
               sku: { type: string, example: POLO-XS-NEG }
               stock: { type: integer, minimum: 0, example: 10 }
               price: { type: number, nullable: true, exclusiveMinimum: 0, description: Precio final opcional en PEN con IGV; null usa el precio general. En PUT, omitir conserva el precio existente }
-    CjImportInput:
-      type: object
-      required: [pid, name, basePrice, categoryId, variants]
-      properties:
-        pid: { type: string, description: Identificador de producto en CJ }
-        name: { type: string, maxLength: 180 }
-        description: { type: string, maxLength: 4000 }
-        basePrice: { type: number, description: Precio de venta final en PEN con IGV incluido; no es el costo de CJ en USD }
-        categoryId: { type: integer }
-        isActive: { type: boolean, default: false }
-        variants:
-          type: array
-          minItems: 1
-          maxItems: 30
-          items:
-            type: object
-            required: [vid, sizeId, colorId, stock]
-            properties:
-              vid: { type: string, description: Identificador de variante en CJ }
-              sizeId: { type: integer }
-              colorId: { type: integer }
-              stock: { type: integer, minimum: 0, description: Stock confirmado y administrado localmente; no se sincroniza con CJ }
-              price: { type: number, nullable: true, exclusiveMinimum: 0, description: Precio de venta opcional en PEN con IGV; null usa el precio general. No es el costo de CJ en USD }
     Checkout:
       type: object
       required: [items, recipientName, phone, address, city, region]
@@ -155,7 +132,7 @@ components:
         id: { type: integer }
         orderId: { type: integer }
         method: { type: string, enum: [YAPE, PLIN] }
-        reference: { type: string }
+        reference: { type: string, pattern: '^SIM-[A-Za-z0-9-]{3,40}$' }
         status: { type: string, enum: [SUBMITTED, APPROVED, REJECTED] }
   parameters:
     orderId:
@@ -328,6 +305,7 @@ paths:
         - { name: size, in: query, schema: { type: string }, example: M }
         - { name: color, in: query, schema: { type: string }, example: Negro }
         - { name: inStock, in: query, schema: { type: boolean } }
+        - { name: search, in: query, schema: { type: string, maxLength: 120 }, description: Buscar por nombre o descripción }
       responses:
         '200':
           description: Productos
@@ -336,6 +314,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Product' }
+  /api/products/filters:
+    get:
+      tags: [Catálogo]
+      summary: Tallas y colores de productos publicados disponibles para filtrar
+      responses:
+        '200': { description: Opciones para filtrar el catálogo }
   /api/products/{id}:
     parameters: [{ $ref: '#/components/parameters/productId' }]
     get:
@@ -392,7 +376,7 @@ paths:
   /api/admin/products:
     get:
       tags: [Administración]
-      summary: Listar todos los productos (ADMIN)
+      summary: Listar todos los productos (ADMIN/WAREHOUSE)
       security: [{ session: [] }]
       responses:
         '200': { description: Productos publicados y ocultos }
@@ -412,45 +396,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /api/admin/cj/search:
-    get:
-      tags: [CJdropshipping]
-      summary: Buscar productos de CJ (ADMIN)
-      security: [{ session: [] }]
-      parameters:
-        - { name: keyword, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
-      responses:
-        '200': { description: Productos encontrados; precios del proveedor en USD }
-        '503': { description: CJ_API_KEY no configurada o CJ temporalmente no disponible }
-  /api/admin/cj/product:
-    get:
-      tags: [CJdropshipping]
-      summary: Consultar producto y variantes de CJ (ADMIN)
-      security: [{ session: [] }]
-      parameters:
-        - { name: pid, in: query, required: true, schema: { type: string } }
-      responses:
-        '200': { description: Detalle y estado de importación }
-  /api/admin/cj/import:
-    post:
-      tags: [CJdropshipping]
-      summary: Importar variantes seleccionadas con stock local y precio opcional (ADMIN)
-      description: Se vuelve a consultar CJ para verificar variantes. No sincroniza stock ni envía pedidos a CJ.
-      security: [{ session: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CjImportInput' }
-      responses:
-        '201': { description: Producto importado en el catálogo local }
-        '409': { $ref: '#/components/responses/Conflict' }
   /api/admin/products/{id}:
     parameters: [{ $ref: '#/components/parameters/productId' }]
     get:
       tags: [Administración]
-      summary: Detalle de producto, incluso no publicado (ADMIN)
+      summary: Detalle de producto, incluso no publicado (ADMIN/WAREHOUSE)
       security: [{ session: [] }]
       responses:
         '200': { description: Producto }
@@ -476,7 +426,7 @@ paths:
     patch:
       tags: [Administración]
       summary: Publicar u ocultar un producto sin modificar su stock (ADMIN)
-      description: Los borradores no aparecen en el catálogo público. El stock se administra por separado y no se sincroniza con CJ.
+      description: Los borradores no aparecen en el catálogo público. El stock se administra por separado.
       security: [{ session: [], csrfHeader: [] }]
       parameters:
         - { $ref: '#/components/parameters/productId' }
@@ -498,7 +448,7 @@ paths:
   /api/admin/products/{id}/variants/{variantId}/stock:
     patch:
       tags: [Administración]
-      summary: Establecer stock de variante (ADMIN)
+      summary: Ajustar stock con motivo registrado (ADMIN/WAREHOUSE)
       security: [{ session: [], csrfHeader: [] }]
       parameters:
         - { $ref: '#/components/parameters/productId' }
@@ -509,11 +459,24 @@ paths:
           application/json:
             schema:
               type: object
-              required: [stock]
+              required: [stock, reason]
               properties:
                 stock: { type: integer, minimum: 0, example: 10 }
+                reason: { type: string, maxLength: 500, example: Conteo físico de almacén }
+                expectedStock: { type: integer, minimum: 0, description: Existencias observadas antes del ajuste; evita pisar cambios concurrentes }
       responses:
         '200': { description: Stock actualizado }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/admin/products/{id}/variants/{variantId}/adjustments:
+    get:
+      tags: [Administración]
+      summary: Consultar últimos 30 ajustes manuales de inventario (ADMIN/WAREHOUSE)
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/productId' }
+        - { name: variantId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Historial de ajustes y sus motivos }
   /api/admin/products/{id}/variants/{variantId}/price:
     patch:
       tags: [Administración]
@@ -612,7 +575,7 @@ paths:
               required: [method, reference]
               properties:
                 method: { type: string, enum: [YAPE, PLIN], example: YAPE }
-                reference: { type: string, example: SIM-001 }
+                reference: { type: string, pattern: '^SIM-[A-Za-z0-9-]{3,40}$', example: SIM-001, description: Solo referencias inventadas; no se aceptan operaciones reales }
       responses:
         '201':
           description: Referencia guardada; pendiente de revisión manual

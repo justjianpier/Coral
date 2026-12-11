@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  CreditCard,
   PanelLeftClose,
   ShoppingCart,
   Sparkles,
@@ -18,7 +19,9 @@ const MENU_ITEMS = [
   { name: "Overview", path: "/admin", icon: LayoutDashboard },
   { name: "Users", path: "/admin/users", icon: Users },
   { name: "Products", path: "/admin/products", icon: Package },
+  { name: "Inventory", path: "/admin/inventory", icon: Package },
   { name: "Orders", path: "/admin/orders", icon: ShoppingCart },
+  { name: "Simulated payments", path: "/admin/payments", icon: CreditCard },
   { name: "Categories", path: "/admin/categories", icon: Tag },
 ];
 
@@ -135,7 +138,10 @@ export function Sidebar({ mobileOpen, onMobileClose }) {
         </div>
 
         <nav className={`flex-1 space-y-1.5 overflow-y-auto px-4 py-4 ${collapsed ? "lg:px-3" : ""}`}>
-          {MENU_ITEMS.map((item) => {
+          {MENU_ITEMS.filter((item) => account?.role === "ROLE_ADMIN" ||
+            (account?.role === "ROLE_MANAGER" && ["/admin/orders", "/admin/payments"].includes(item.path)) ||
+            (account?.role === "ROLE_WAREHOUSE" && ["/admin/inventory", "/admin/orders"].includes(item.path))
+          ).map((item) => {
             const isActive =
               item.path === "/admin"
                 ? location.pathname === "/admin"

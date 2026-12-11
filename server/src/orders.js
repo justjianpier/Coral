@@ -148,6 +148,11 @@ export async function releaseReservation(client, id, nextStatus) {
   for (const item of items.rows) {
     await client.query("UPDATE product_variants SET stock = stock + $1 WHERE id = $2", [item.quantity, item.variant_id]);
   }
+  // Remove cancelled/expired simulations from the staff's pending review queue.
+  await client.query(
+    "UPDATE payments SET status = 'REJECTED' WHERE order_id = $1 AND status = 'SUBMITTED'",
+    [id],
+  );
   await client.query("UPDATE orders SET status = $1 WHERE id = $2", [nextStatus, id]);
 }
 

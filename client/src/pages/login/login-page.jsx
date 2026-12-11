@@ -22,9 +22,11 @@ export function LoginPage() {
         email: form.get("email").trim(),
         password: form.get("password"),
       });
-      const destination = account.role === "ROLE_ADMIN" ? "/admin" : "/account";
+      const destination = account.role !== "ROLE_USER" ? "/admin" : "/account";
       const from = location.state?.from;
-      navigate(from === destination || (destination === "/admin" && from?.startsWith("/admin/"))
+      navigate(from === destination ||
+        (destination === "/admin" && from?.startsWith("/admin/")) ||
+        (destination === "/account" && (from === "/checkout" || /^\/orders\/\d+$/.test(from || "")))
         ? from : destination, { replace: true });
     } catch (requestError) {
       setError(
@@ -70,8 +72,8 @@ export function LoginPage() {
             <p className="rounded-xl bg-orange-50 px-4 py-3 text-sm text-[#a43c26]">
               Your session is active.
             </p>
-            <Link to={user.role === "ROLE_ADMIN" ? "/admin" : "/account"} className="block rounded-lg bg-[#FF623F] px-4 py-3 font-semibold text-white hover:bg-[#e94727]">
-              {user.role === "ROLE_ADMIN" ? "Open dashboard" : "Open my account"}
+            <Link to={user.role !== "ROLE_USER" ? "/admin" : "/account"} className="block rounded-lg bg-[#FF623F] px-4 py-3 font-semibold text-white hover:bg-[#e94727]">
+              {user.role !== "ROLE_USER" ? "Open dashboard" : "Open my account"}
             </Link>
             <button
               type="button"
@@ -132,7 +134,7 @@ export function LoginPage() {
 
             <p className="mt-8 text-center text-sm text-gray-600">
               Don't have an account?{" "}
-              <Link to="/register" className="font-medium text-[#FF623F] hover:underline">
+              <Link to="/register" state={{ from: location.state?.from }} className="font-medium text-[#FF623F] hover:underline">
                 Sign up
               </Link>
             </p>

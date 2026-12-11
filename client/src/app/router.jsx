@@ -2,13 +2,16 @@ import { createBrowserRouter, Navigate } from "react-router";
 import { AdminLayout } from "../features/admin/components/admin-layout";
 import { Categories } from "../features/admin/pages/categories";
 import { Orders } from "../features/admin/pages/orders";
+import { InventoryPage } from "../features/admin/pages/inventory-page";
+import { PaymentsPage } from "../features/admin/pages/payments-page";
 import { Overview } from "../features/admin/pages/overview";
 import { ProductForm } from "../features/admin/pages/product-form";
 import { ProductStockPage } from "../features/admin/pages/product-stock-page";
 import { Products as AdminProducts } from "../features/admin/pages/products";
-import { CjImportPage } from "../features/admin/pages/cj-import-page";
 import { Users } from "../features/admin/pages/users";
 import { CartPage } from "../pages/cart/cart-page";
+import { CheckoutPage } from "../pages/checkout/checkout-page";
+import { OrderDetailPage } from "../pages/orders/order-detail-page";
 import { AccountPage } from "../pages/account/account-page";
 import { BlogsPage } from "../pages/content/blogs-page";
 import { CareersPage } from "../pages/content/careers-page";
@@ -41,6 +44,8 @@ export const router = createBrowserRouter([
           { path: "products", Component: ProductsPage },
           { path: "product/:id", Component: ProductDetailPage },
           { path: "cart", Component: CartPage },
+          { path: "checkout", Component: CheckoutPage },
+          { path: "orders/:id", Component: OrderDetailPage },
           { path: "account", Component: AccountPage },
 
           // About us
@@ -87,12 +92,13 @@ export const router = createBrowserRouter([
         children: [
           { index: true, Component: Overview },
           { path: "users", Component: Users },
+          { path: "inventory", Component: InventoryPage },
           { path: "products", Component: AdminProducts },
           { path: "products/new", Component: ProductForm },
-          { path: "products/import", Component: CjImportPage },
           { path: "products/:id/stock", Component: ProductStockPage },
-          { path: "products/:id/edit", element: <Navigate to="/admin/products" replace /> },
+          { path: "products/:id/edit", Component: ProductForm },
           { path: "orders", Component: Orders },
+          { path: "payments", Component: PaymentsPage },
           { path: "categories", Component: Categories },
         ],
       },

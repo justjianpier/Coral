@@ -25,30 +25,17 @@ expongas en el frontend. `db:seed` agrega categorías, tallas, colores y la marc
 Coral; no inserta productos ficticios. Los comandos de migración y seed son
 repetibles. Pruebas: `npm test`.
 
-### Importación desde CJdropshipping
+### Catálogo administrado localmente
 
-Para habilitarla, obtén una clave de API de CJ y define `CJ_API_KEY` en
-`server/.env` (nunca en `client/`). Ejecuta de nuevo `npm run db:migrate` para
-agregar los identificadores de CJ a la base de datos. En el panel de
-administración, abre `/admin/products/import`: solo un usuario `ROLE_ADMIN`
-puede buscar productos, revisar variantes e importar las elegidas. Se comprueba
-de nuevo el producto en CJ antes de guardar; el stock, los precios de venta
-y la publicación se administran en Coral. CJ muestra costos en USD, mientras
-que Coral guarda precios finales en PEN con IGV incluido. El stock local
-**no se sincroniza** con CJ y los pedidos **no se envían** automáticamente al
-proveedor: confirma disponibilidad y envío antes de aceptar ventas.
+Crea productos desde `/admin/products/new`. El stock y los precios de venta
+por variante se gestionan en Coral. Puedes ocultar o publicar productos
+existentes desde `/admin/products` sin cambiar su stock. Las tallas y colores
+se administran como opciones reutilizables y evitan duplicados equivalentes.
 
-Al importar puedes elegir **Import as draft** o **Import and publish**; la segunda
-opción solicita confirmación antes de mostrar el producto en la tienda. Los
-borradores se pueden publicar más tarde desde `/admin/products` con **Publish**,
-y los publicados se pueden ocultar con **Hide**. Estas acciones cambian
-únicamente la visibilidad, no el stock ni los datos en CJ.
-Si falta un color o una talla al mapear variantes, se puede crear desde el
-importador: el backend limita esas operaciones a administradores y evita
-duplicados que solo difieran en mayúsculas o acentos. Las sugerencias de
-equivalencia con nombres de CJ requieren selección manual. Para productos
-con muchas variantes, el importador ofrece búsqueda, grupos plegables y
-un filtro de seleccionadas sin perder el trabajo realizado.
+Para actualizar una instalación anterior, ejecuta `npm run db:migrate`: se
+eliminan los identificadores del proveedor anterior sin borrar productos,
+variantes ni pedidos. Revisa las imágenes externas de productos ya existentes
+si quieres alojarlas bajo tu propio control.
 
 ### Autenticación
 
@@ -91,7 +78,8 @@ listar `GET /api/admin/payments?status=SUBMITTED` y aprobar/rechazar mediante
 `POST /api/admin/payments/:id/review` con `{ "decision": "APPROVE" }` o
 `REJECT`. Solo los pagos aprobados pasan el pedido a `PAID`. Si se rechaza,
 el cliente puede corregir y reenviar la referencia antes de que venza la
-reserva. No envíes datos reales de pago ni comprobantes sensibles.
+reserva. La referencia debe comenzar por `SIM-` y contener únicamente letras,
+números y guiones. No envíes datos reales de pago ni comprobantes sensibles.
 
 ### Despacho
 
@@ -113,23 +101,26 @@ csrfHeader**, iniciar sesión y conservar cookies del mismo navegador.
 | --- | --- | --- |
 | GET | `/api/health` | Verificar conexión a PostgreSQL |
 | GET | `/api/categories` | Categorías disponibles |
-| GET | `/api/products` | Productos publicados; filtros opcionales `categoryId`, `size`, `color`, `inStock=true/false` |
+| GET | `/api/products` | Productos publicados; filtros opcionales `categoryId`, `size`, `color`, `inStock=true/false`, `search` |
+| GET | `/api/products/filters` | Tallas y colores para filtrar productos publicados |
 | GET | `/api/products/:id` | Detalle, variantes y existencias |
 | GET | `/api/admin/catalog-options` | Tallas, colores y marcas |
 | GET | `/api/admin/products` | Todos los productos, incluidos los no publicados |
 | GET | `/api/admin/products/:id` | Detalle administrativo |
 | POST | `/api/admin/products` | Crear producto y variantes en una transacción |
 | PUT | `/api/admin/products/:id` | Actualizar producto y variantes, conservando los IDs de SKU existentes |
-| PATCH | `/api/admin/products/:id/variants/:variantId/stock` | Establecer existencias con `{ "stock": 5 }` |
+| PATCH | `/api/admin/products/:id/variants/:variantId/stock` | Ajustar existencias con `{ "stock": 5, "reason": "Conteo físico", "expectedStock": 3 }` |
+| GET | `/api/admin/products/:id/variants/:variantId/adjustments` | Últimos ajustes manuales de inventario |
 | DELETE | `/api/admin/products/:id` | Despublicar el producto sin borrar sus datos |
 
 Las rutas de catálogo `/api/admin/*` aceptan sesión `ROLE_ADMIN` o
 `X-Admin-Key` para herramientas de confianza; **nunca** incluyas esa clave
-en React. El panel existente puede acceder a productos, categorías y usuarios
-con su sesión. `POST`, `PUT` y `DELETE /api/categories` requieren administrador;
-`GET /api/stats/overview` presenta totales e ingresos de pedidos con pago
-aprobado. El panel de pedidos aún no ofrece todos los estados y campos de
-despacho necesarios.
+en React. `ROLE_WAREHOUSE` puede consultar productos y ajustar existencias,
+pero no cambiar precios ni publicación. El panel gestiona productos, categorías,
+usuarios, referencias ficticias y despachos según el rol. `POST`, `PUT` y
+`DELETE /api/categories` requieren administrador; `GET /api/stats/overview`
+presenta totales e ingresos de pedidos con pago aprobado. Ejecuta
+`npm run db:migrate` para crear el historial de ajustes antes de usar el panel.
 
 Ejemplo de creación (PowerShell; cambia el valor de la clave):
 
@@ -150,6 +141,6 @@ Invoke-RestMethod -Uri http://localhost:8082/api/admin/products -Method Post -We
 ```
 
 El proxy de Vite apunta a `http://localhost:8082` durante el desarrollo local.
-El checkout visual aún no existe en `client/`; puede probarse desde una
+El checkout visual existe en `client/`; también puede probarse desde una
 herramienta HTTP con cookies y CSRF. `PUT` de un producto no cambia el stock
 de variantes existentes: usa `PATCH` para ajustar existencias.

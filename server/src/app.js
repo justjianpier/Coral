@@ -8,7 +8,6 @@ import { orders } from "./orders.js";
 import { payments, adminPayments } from "./payments.js";
 import { dispatch } from "./dispatch.js";
 import { openapi, swaggerUi } from "./docs.js";
-import { cj } from "./cj.js";
 import { catalogOptions } from "./catalog-options.js";
 
 export const app = express();
@@ -23,7 +22,6 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, {
 app.use("/api/auth", auth);
 app.use(requireCsrf);
 app.use("/api/users", requireUser, requireRole("ROLE_ADMIN"), userAdmin);
-app.use("/api/admin/cj", requireUser, requireRole("ROLE_ADMIN"), cj);
 app.use("/api/admin/catalog-options", catalogOptions);
 app.use("/api/admin/products", productVisibility);
 app.use("/api/stats", statsAdmin);
@@ -47,8 +45,7 @@ app.use("/api/orders", payments);
 app.use("/api/orders", dispatch);
 app.use("/api/admin/payments", adminPayments);
 
-// Temporary server-side protection until the user/session module is built.
-// Never put this key in Vite variables or browser requests.
+// Trusted server-side key or role-based session. Never expose the key to React.
 app.use("/api/admin", adminAccess, adminProducts);
 
 app.use((_req, _res, next) => next(new HttpError(404, "Route not found.")));

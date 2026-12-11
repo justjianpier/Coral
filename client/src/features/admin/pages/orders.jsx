@@ -1,165 +1,156 @@
-import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { AdminPageHeader, AdminPanel } from "../components/admin-ui";
+import { api } from "../services/api";
 import {
-  AdminBadge,
-  AdminPageHeader,
-  AdminPanel,
-  EmptyState,
-  ErrorState,
-} from "../components/admin-ui";
-import { formatAdminDate, selectStyles } from "../components/admin-styles";
-import { useOrders } from "../hooks/use-orders";
-
-const STATUSES = ["ALL", "PENDING", "SHIPPED", "DELIVERED", "CANCELLED"];
-const SKELETONS = Array.from({ length: 5 }, (_, index) => index);
+  canSelectOrderStatus,
+  nextDispatchStatus,
+  orderStatuses,
+} from "../../orders/order-utils";
 
 export function Orders() {
-  const { orders, loading, error, updateStatus } = useOrders();
+  const [searchParams] = useSearchParams();
+  const [orders, setOrders] = useState([]);
+  const [selectedId, setSelectedId] = useState(Number(searchParams.get("order")) || null);
+  const [detail, setDetail] = useState(null);
+  const [shipment, setShipment] = useState(null);
+  const [selectedStatus, setSelectedStatus] = useState("");
+  const [carrier, setCarrier] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
   const [filter, setFilter] = useState("ALL");
-  const filteredOrders = filter === "ALL" ? orders : orders.filter((order) => order.status === filter);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  if (error) return <ErrorState error={error} />;
+  async function load() {
+    try {
+      setOrders(await api.get("/orders"));
+      setError("");
+    } catch (err) { setError(err.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => {
+    let active = true;
+    api.get("/orders").then((data) => { if (active) setOrders(data); })
+      .catch((err) => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!selectedId) return undefined;
+    let active = true;
+    Promise.all([api.get(`/orders/${selectedId}`), api.get(`/orders/${selectedId}/dispatch`)])
+      .then(([order, dispatch]) => {
+        if (active) {
+          setDetail(order);
+          setShipment(dispatch);
+          setSelectedStatus(order.status);
+        }
+      }).catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [selectedId, orders]);
 
+  async function changeStatus(event) {
+    event.preventDefault();
+    if (!detail || busy || selectedStatus !== nextDispatchStatus(detail.status)) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const status = selectedStatus;
+      const updated = await api.put(`/orders/${detail.id}/status`, {
+        status, ...(status === "SHIPPED" ? { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() } : {}),
+      });
+      setDetail((current) => ({ ...current, status: updated.status }));
+      setShipment(updated.shipment);
+      setSelectedStatus(updated.status);
+      await load();
+      setMessage(`Pedido #${detail.id}: ${orderStatuses[status]}.`);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  const filtered = filter === "ALL" ? orders : orders.filter((order) => order.status === filter);
   return (
     <div>
-      <AdminPageHeader
-        eyebrow="Fulfillment"
-        title="Orders"
-        description="Follow every order from checkout to delivery and keep customers informed."
-      />
-
-      <AdminPanel>
-        <div className="border-b border-stone-200/80 px-5 py-5 sm:px-7">
-          <div className="mb-4 flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-[#e94727]" aria-hidden="true" />
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">Filter orders</p>
-          </div>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Order status filter">
-            {STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setFilter(status)}
-                className={`min-h-10 shrink-0 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wider transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5331] ${
-                  filter === status
-                    ? "bg-slate-950 text-white shadow-lg shadow-slate-950/10"
-                    : "border border-stone-200 bg-white text-slate-500 hover:bg-stone-50 hover:text-slate-900"
-                }`}
-                aria-pressed={filter === status}
-              >
-                {status === "ALL" ? `All (${orders.length})` : status}
+      <AdminPageHeader eyebrow="Despachos" title="Pedidos"
+        description="Prepara pedidos solo después de aprobar el pago simulado. Registra transportista y seguimiento al enviarlos." />
+      {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-red-700">{error}</p>}
+      {message && <p role="status" className="mb-4 rounded-lg bg-green-50 p-4 text-green-800">{message}</p>}
+      <label className="mb-5 block max-w-xs text-sm font-semibold">Filtrar la lista de pedidos
+        <select value={filter} onChange={(event) => setFilter(event.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3">
+          <option value="ALL">Todos</option>
+          {Object.entries(orderStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)]">
+        <AdminPanel className="divide-y divide-stone-200">
+          {loading && <p className="p-5" role="status">Cargando pedidos...</p>}
+          {!loading && !filtered.length && <p className="p-5">No hay pedidos en este estado.</p>}
+          {filtered.map((order) => (
+            <button key={order.id} type="button" onClick={() => {
+              if (order.id === selectedId) return;
+              setSelectedId(order.id);
+              setDetail(null);
+              setShipment(null);
+              setSelectedStatus("");
+              setCarrier("");
+              setTrackingNumber("");
+              setError("");
+              setMessage("");
+            }}
+              className={`flex w-full flex-wrap items-center justify-between gap-3 p-5 text-left hover:bg-stone-50 ${selectedId === order.id ? "bg-orange-50" : ""}`}>
+              <span><strong>#{order.id} · {order.username}</strong><span className="mt-1 block text-sm text-slate-600">{orderStatuses[order.status]} · {new Date(order.createdAt).toLocaleDateString("es-PE")}</span></span>
+              <span className="font-bold">S/ {order.totalAmount.toFixed(2)}</span>
+            </button>
+          ))}
+        </AdminPanel>
+        {detail && <AdminPanel className="h-fit p-6">
+          <h2 className="text-xl font-bold">Pedido #{detail.id}</h2>
+          <p className="mt-2 text-sm">Cliente: {detail.username} · {orderStatuses[detail.status]}</p>
+          <p className="mt-3 text-sm"><strong>Entrega:</strong> {detail.recipientName} · {detail.phone}<br />{detail.address}, {detail.city}, {detail.region}</p>
+          <ul className="mt-4 list-inside list-disc text-sm">{detail.items.map((item) =>
+            <li key={item.variantId}>{item.productName} · {item.size}/{item.color} × {item.quantity} — S/ {item.lineTotal.toFixed(2)}</li>)}
+          </ul>
+          <p className="mt-4 font-bold">Total S/ {detail.totalAmount.toFixed(2)}</p>
+          {shipment?.carrier && <p className="mt-2 text-sm">Transportista: {shipment.carrier} · Seguimiento: {shipment.trackingNumber}</p>}
+          <form onSubmit={changeStatus} className="mt-5 grid gap-3 border-t pt-5">
+            <label className="grid gap-1 text-sm font-semibold">Cambiar estado del pedido
+              <select value={selectedStatus || detail.status} onChange={(event) => setSelectedStatus(event.target.value)}
+                disabled={!nextDispatchStatus(detail.status) || busy}
+                className="rounded-lg border border-stone-300 bg-white p-3 disabled:bg-stone-100">
+                {Object.entries(orderStatuses).map(([status, label]) => (
+                  <option key={status} value={status} disabled={!canSelectOrderStatus(detail.status, status)}>
+                    {label}{status === detail.status ? " (actual)" : status === nextDispatchStatus(detail.status) ? " (siguiente paso)" : " (no disponible)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-slate-600">El orden es: pago aprobado → preparando envío → enviado → entregado. No se pueden omitir etapas.</p>
+            {selectedStatus === "SHIPPED" && detail.status === "PREPARED" && <>
+                <label className="grid gap-1 text-sm font-semibold">Transportista
+                  <input required maxLength={120} value={carrier} onChange={(event) => setCarrier(event.target.value)} className="rounded-lg border p-3" />
+                </label>
+                <label className="grid gap-1 text-sm font-semibold">Código de seguimiento
+                  <input required maxLength={120} value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} className="rounded-lg border p-3" />
+                </label>
+            </>}
+            {nextDispatchStatus(detail.status) && (
+              <button type="submit" disabled={busy || selectedStatus !== nextDispatchStatus(detail.status)}
+                className="rounded-lg bg-[#e94727] p-3 font-bold text-white disabled:opacity-50">
+                {busy ? "Guardando..." : `Guardar estado: ${orderStatuses[selectedStatus] || orderStatuses[detail.status]}`}
               </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <OrderSkeletons />
-        ) : filteredOrders.length > 0 ? (
-          <>
-            <div className="divide-y divide-stone-100 lg:hidden">
-              {filteredOrders.map((order) => (
-                <article key={order.id} className="p-5 sm:p-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="font-black text-slate-950">Order #{order.id}</p>
-                      <p className="mt-1 text-sm font-semibold text-slate-500">{order.username}</p>
-                    </div>
-                    <AdminBadge value={order.status} />
-                  </div>
-                  <div className="mt-5 grid grid-cols-2 gap-4 rounded-2xl bg-stone-50 p-4">
-                    <div>
-                      <p className="text-[0.65rem] font-black uppercase tracking-wider text-slate-400">Total</p>
-                      <p className="mt-1 font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[0.65rem] font-black uppercase tracking-wider text-slate-400">Placed</p>
-                      <p className="mt-1 text-sm font-bold text-slate-600">{formatAdminDate(order.createdAt)}</p>
-                    </div>
-                  </div>
-                  <label className="mt-4 block text-xs font-black uppercase tracking-wider text-slate-400" htmlFor={`order-${order.id}-status`}>
-                    Update status
-                  </label>
-                  <select
-                    id={`order-${order.id}-status`}
-                    value={order.status}
-                    onChange={(event) => updateStatus(order.id, event.target.value)}
-                    className={`${selectStyles} mt-2 w-full`}
-                  >
-                    <StatusOptions />
-                  </select>
-                </article>
-              ))}
-            </div>
-
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[58rem] text-left">
-                <thead className="bg-stone-50/80">
-                  <tr className="text-[0.66rem] font-black uppercase tracking-[0.14em] text-slate-400">
-                    <th className="px-6 py-4">Order</th>
-                    <th className="px-6 py-4">Customer</th>
-                    <th className="px-6 py-4">Total</th>
-                    <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Date</th>
-                    <th className="px-6 py-4 text-right">Update</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {filteredOrders.map((order) => (
-                    <tr key={order.id} className="transition-colors hover:bg-[#fffaf7]">
-                      <td className="px-6 py-4 text-sm font-black text-slate-900">#{order.id}</td>
-                      <td className="px-6 py-4 text-sm font-semibold text-slate-600">{order.username}</td>
-                      <td className="px-6 py-4 text-sm font-black text-slate-900">S/ {order.totalAmount?.toFixed(2)}</td>
-                      <td className="px-6 py-4"><AdminBadge value={order.status} /></td>
-                      <td className="px-6 py-4 text-sm text-slate-500">{formatAdminDate(order.createdAt)}</td>
-                      <td className="px-6 py-4 text-right">
-                        <label className="sr-only" htmlFor={`desktop-order-${order.id}-status`}>Update order {order.id} status</label>
-                        <select
-                          id={`desktop-order-${order.id}-status`}
-                          value={order.status}
-                          onChange={(event) => updateStatus(order.id, event.target.value)}
-                          className={selectStyles}
-                        >
-                          <StatusOptions />
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <EmptyState title="No matching orders" description="Try another status filter or check back when new orders arrive." />
-        )}
-      </AdminPanel>
-    </div>
-  );
-}
-
-function StatusOptions() {
-  return (
-    <>
-      <option value="PENDING">Pending</option>
-      <option value="SHIPPED">Shipped</option>
-      <option value="DELIVERED">Delivered</option>
-      <option value="CANCELLED">Cancelled</option>
-    </>
-  );
-}
-
-function OrderSkeletons() {
-  return (
-    <div className="divide-y divide-stone-100 px-5 sm:px-7">
-      {SKELETONS.map((item) => (
-        <div key={item} className="flex animate-pulse items-center gap-4 py-5">
-          <div className="space-y-2">
-            <div className="h-3 w-24 rounded bg-stone-100" />
-            <div className="h-3 w-16 rounded bg-stone-100" />
-          </div>
-          <div className="ml-auto h-7 w-20 rounded-full bg-stone-100" />
-        </div>
-      ))}
+            )}
+            {detail.status === "PENDING" && <p className="text-sm text-amber-700">
+              Primero <Link to="/admin/payments" className="font-bold underline">revisa la referencia de pago simulada</Link>. La aprobación cambiará el pedido a «Pago aprobado».
+            </p>}
+            {["DELIVERED", "CANCELLED", "EXPIRED"].includes(detail.status) && (
+              <p className="text-sm text-slate-600">Este pedido ya no admite cambios de despacho.</p>
+            )}
+          </form>
+        </AdminPanel>}
+      </div>
     </div>
   );
 }

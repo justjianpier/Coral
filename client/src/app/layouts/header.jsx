@@ -1,6 +1,6 @@
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { CartDropDown } from "../../features/cart/components/cart-dropdown";
 import { useCart } from "../../features/cart/hooks/use-cart";
 import { useAuth } from "../../features/auth/hooks/use-auth";
@@ -26,6 +26,8 @@ export function Header() {
   const { account, checking } = useAuth();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
   const cartButtonRef = useRef(null);
   const menuButtonRef = useRef(null);
 
@@ -38,8 +40,6 @@ export function Header() {
     clearCart,
   } = useCart();
 
-  const location = useLocation();
-  const hideSearch = location.pathname === "/products";
 
   const closeCart = useCallback(() => {
     setIsCartOpen(false);
@@ -73,12 +73,12 @@ export function Header() {
     (total, item) => total + item.quantity,
     0,
   );
-  const accountPath = account?.role === "ROLE_ADMIN" ? "/admin" : account ? "/account" : "/login";
+  const accountPath = account && account.role !== "ROLE_USER" ? "/admin" : account ? "/account" : "/login";
 
   return (
     <header className="sticky top-0 z-50">
       <p className="bg-[#ff5331] py-4 text-center text-white">
-        ✨ Free shipping on orders over $50 | Spring Sale: Up to 40% Off
+        Coral · Moda peruana · Precios en soles con IGV incluido
       </p>
       <div className="bg-white shadow-sm">
         <div className="max-w-7xl mx-auto w-[90%] py-4">
@@ -165,23 +165,19 @@ export function Header() {
                 />
               )}
             </div>
-            {!hideSearch && (
-              <div className="col-span-full md:row-start-1 md:col-start-2 md:col-end-3 flex items-center gap-2 border border-gray-200 bg-white px-4 py-2 rounded-xl shadow-sm focus-within:ring-2 focus-within:ring-orange-200">
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (search.trim()) navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+            }} role="search" className="col-span-full md:row-start-1 md:col-start-2 md:col-end-3 flex items-center gap-2 border border-gray-200 bg-white px-4 py-2 rounded-xl shadow-sm focus-within:ring-2 focus-within:ring-orange-200">
                 <Search className="text-gray-400 w-4 h-4" />
-
+                <label className="sr-only" htmlFor="catalog-search">Buscar productos</label>
                 <input
-                  className="w-full bg-transparent text-sm text-gray-700 placeholder-gray-400 focus:outline-none md:hidden"
-                  type="text"
-                  placeholder="Search..."
+                  id="catalog-search" className="w-full bg-transparent text-sm text-gray-700 placeholder-gray-400 focus:outline-none"
+                  type="search" maxLength={120} value={search} onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar prendas..."
                 />
-
-                <input
-                  className="w-full bg-transparent text-sm text-gray-700 placeholder-gray-400 focus:outline-none hidden md:block"
-                  type="text"
-                  placeholder="Search for products..."
-                />
-              </div>
-            )}
+                <button type="submit" className="text-sm font-semibold text-[#e94727]">Buscar</button>
+            </form>
             <ul className="hidden md:col-span-full md:flex md:justify-between md:gap-4 md:border-t md:border-gray-200 md:pt-4">
               {HEADER_LINKS.map((link) => (
                 <li key={link.id}>

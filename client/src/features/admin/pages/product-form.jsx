@@ -1,6 +1,6 @@
 import { ArrowLeft, Image, PackagePlus, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { AdminPageHeader, AdminPanel, ErrorState } from "../components/admin-ui";
 import { fieldStyles, primaryButtonStyles, secondaryButtonStyles } from "../components/admin-styles";
 import { useCategories } from "../hooks/use-categories";
@@ -10,6 +10,8 @@ const newVariant = (key) => ({ key, sizeId: "", colorId: "", sku: "", stock: "0"
 
 export function ProductForm() {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const isEdit = Boolean(id);
   const { categories, loading: loadingCategories, error: categoriesError } = useCategories();
   const [options, setOptions] = useState(null);
   const [optionsError, setOptionsError] = useState("");
@@ -19,6 +21,7 @@ export function ProductForm() {
   const [variants, setVariants] = useState([newVariant(1)]);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [loadingProduct, setLoadingProduct] = useState(isEdit);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,6 +30,26 @@ export function ProductForm() {
       .catch((error) => { if (!cancelled) setOptionsError(error.message); });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!id) return undefined;
+    let active = true;
+    productsService.getOne(id).then((product) => {
+      if (!active) return;
+      setForm({
+        name: product.name, description: product.description, basePrice: String(product.basePrice),
+        categoryId: String(product.categoryId), brandId: product.brandId,
+        imageUrl: product.imageUrl, isActive: product.isActive,
+      });
+      setVariants(product.variants.map((variant) => ({
+        key: variant.id, id: variant.id, sizeId: String(variant.sizeId),
+        colorId: String(variant.colorId), sku: variant.sku, stock: String(variant.stock),
+        price: variant.price == null ? "" : String(variant.price),
+      })));
+    }).catch((error) => { if (active) setSubmitError(error.message); })
+      .finally(() => { if (active) setLoadingProduct(false); });
+    return () => { active = false; };
+  }, [id]);
 
   function updateVariant(key, field, value) {
     setVariants((current) => current.map((item) => item.key === key ? { ...item, [field]: value } : item));
@@ -44,7 +67,7 @@ export function ProductForm() {
     setSaving(true);
     setSubmitError("");
     try {
-      await productsService.create({
+      const payload = {
         ...form,
         name: form.name.trim(),
         imageUrl: form.imageUrl.trim(),
@@ -54,7 +77,9 @@ export function ProductForm() {
           sizeId: Number(sizeId), colorId: Number(colorId), sku: sku.trim(), stock: Number(stock),
           price: price === "" ? null : Number(price),
         })),
-      });
+      };
+      if (isEdit) await productsService.update(id, payload);
+      else await productsService.create(payload);
       navigate("/admin/products", { replace: true });
     } catch (error) {
       setSubmitError(error.message);
@@ -64,13 +89,15 @@ export function ProductForm() {
   }
 
   if (categoriesError || optionsError) return <ErrorState error={categoriesError || optionsError} />;
+  if (loadingProduct) return <p className="p-6" role="status">Cargando producto...</p>;
 
   return (
     <div className="mx-auto max-w-5xl">
       <Link to="/admin/products" className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-[#e94727]">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to products
       </Link>
-      <AdminPageHeader eyebrow="Catalog · New item" title="Create product" description="Add a garment with a photo, price, and at least one size/color variant." />
+      <AdminPageHeader eyebrow="Catalog · Variants" title={isEdit ? "Editar producto" : "Crear producto"}
+        description="Gestiona sus datos y variantes; ajusta el stock existente desde la página de inventario." />
 
       {submitError ? <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">{submitError}</p> : null}
 
@@ -122,7 +149,7 @@ export function ProductForm() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-slate-950">Sizes, colors & stock</h2>
-              <p className="text-sm text-slate-500">Add one row per size and color. Leave the optional variant price empty to use the general price.</p>
+              <p className="text-sm text-slate-500">Una fila por talla y color. Los SKU existentes no deben cambiarse si tienen pedidos. El stock existente se ajusta por separado.</p>
             </div>
             <button type="button" onClick={() => setVariants((current) => [...current, newVariant(Math.max(...current.map((item) => item.key)) + 1)])} className={secondaryButtonStyles}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Add variant
@@ -152,7 +179,9 @@ export function ProductForm() {
                     <input id={`sku-${variant.key}`} required maxLength={80} value={variant.sku} onChange={(event) => updateVariant(variant.key, "sku", event.target.value)} className={`${fieldStyles} mt-2`} placeholder="SHIRT-BLK-M" />
                   </Field>
                   <Field id={`stock-${variant.key}`} label="Stock">
-                    <input id={`stock-${variant.key}`} required type="number" min="0" max="2147483647" step="1" value={variant.stock} onChange={(event) => updateVariant(variant.key, "stock", event.target.value)} className={`${fieldStyles} mt-2`} />
+                    <input id={`stock-${variant.key}`} required type="number" min="0" max="2147483647" step="1"
+                      value={variant.stock} disabled={Boolean(variant.id)}
+                      onChange={(event) => updateVariant(variant.key, "stock", event.target.value)} className={`${fieldStyles} mt-2 disabled:bg-stone-100`} />
                   </Field>
                   <Field id={`price-${variant.key}`} label="Variant price (PEN, optional)" required={false}>
                     <input id={`price-${variant.key}`} type="number" min="0.01" max="9999999999.99" step="0.01"
@@ -169,7 +198,7 @@ export function ProductForm() {
         <div className="flex flex-col-reverse gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:flex-row sm:justify-end">
           <Link to="/admin/products" className={secondaryButtonStyles}>Cancel</Link>
           <button type="submit" disabled={saving || loadingCategories || !options || categories.length === 0} className={primaryButtonStyles}>
-            {saving ? "Saving..." : "Create product"}
+            {saving ? "Guardando..." : isEdit ? "Guardar cambios" : "Crear producto"}
           </button>
         </div>
       </form>

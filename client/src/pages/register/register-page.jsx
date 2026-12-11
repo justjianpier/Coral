@@ -1,12 +1,13 @@
 import { ArrowLeft, ArrowRight, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { registerUser } from "../../features/auth/api/auth-api";
 
 const inputStyles =
   "block w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 pl-11 text-slate-900 outline-none transition focus:border-[#ff623f] focus:bg-white focus:ring-2 focus:ring-[#ff623f]/15";
 
 export function RegisterPage() {
+  const location = useLocation();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [registeredUser, setRegisteredUser] = useState(null);
@@ -60,7 +61,7 @@ export function RegisterPage() {
               Your account has been saved. Sign in to access your account.
             </p>
             <Link
-              to="/login"
+              to="/login" state={{ from: location.state?.from }}
               className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff623f] px-5 py-3 font-semibold text-white transition hover:bg-[#e94727] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff623f]"
             >
               Sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />

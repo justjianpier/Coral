@@ -11,7 +11,7 @@ async function requestProducts(endpoint = "", { signal } = {}) {
 }
 
 export function getProducts(options) {
-  return requestProducts("", options);
+  return requestProducts(options?.query ? `?${options.query}` : "", options);
 }
 
 export function getProduct(id, options) {

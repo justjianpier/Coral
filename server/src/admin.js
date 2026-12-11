@@ -15,6 +15,13 @@ export function adminAccess(req, res, next) {
   // Session auth allows the browser admin panel to work without exposing a key.
   return requireUser(req, res, (error) => {
     if (error) return next(error);
+    if (req.user.role === "ROLE_WAREHOUSE" &&
+      ((req.method === "GET" && (
+        /^\/products(?:\/\d+)?$/.test(req.path) ||
+        /^\/products\/\d+\/variants\/\d+\/adjustments$/.test(req.path)
+      )) ||
+      (req.method === "PATCH" &&
+        /^\/products\/\d+\/variants\/\d+\/stock$/.test(req.path)))) return next();
     return requireRole("ROLE_ADMIN")(req, res, next);
   });
 }

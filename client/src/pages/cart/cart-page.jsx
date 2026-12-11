@@ -51,7 +51,7 @@ export function CartPage() {
               Pieces you&apos;ve chosen
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 sm:text-base">
-              Review your selection and adjust quantities. Checkout is not available yet.
+              Revisa tus prendas y cantidades antes de confirmar el pedido.
             </p>
           </div>
 
@@ -200,20 +200,20 @@ export function CartPage() {
 
                 <div className="px-5 py-5 sm:px-6">
                   <p className="mb-6 rounded-2xl bg-[#fff6f1] p-4 text-sm leading-6 text-slate-700">
-                    This bag is a selection, not an order. Prices and availability will need to be confirmed when checkout is available.
+                    El precio y la disponibilidad se verificarán nuevamente al confirmar.
                   </p>
 
                   <dl className="space-y-3 text-sm">
                     <div className="flex items-center justify-between gap-4 text-slate-500">
-                      <dt>Subtotal</dt>
+                      <dt>Total con IGV incluido</dt>
                       <dd className="font-semibold tabular-nums text-slate-800">
                         S/ {cartTotal.toFixed(2)}
                       </dd>
                     </div>
                   </dl>
 
-                  <Link to="/products" className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#ff5331] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#e94727] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5331]">
-                    Continue shopping <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <Link to="/checkout" className="mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#ff5331] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#e94727] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5331]">
+                    Confirmar compra <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </div>

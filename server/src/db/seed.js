@@ -3,7 +3,7 @@ import { pool } from "./pool.js";
 const client = await pool.connect();
 try {
   await client.query("BEGIN");
-  for (const name of ["Mujer", "Hombre", "Accesorios", "Hogar"]) {
+  for (const name of ["Mujer", "Hombre", "Unisex", "Accesorios", "Hogar"]) {
     await client.query("INSERT INTO categories (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [name]);
   }
   for (const name of ["XS", "S", "M", "L", "XL", "Única"]) {

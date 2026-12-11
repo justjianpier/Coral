@@ -18,11 +18,18 @@ export function AdminLayout() {
   if (!account) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
-  if (account.role !== "ROLE_ADMIN") {
+  const role = account.role;
+  const allowed = role === "ROLE_ADMIN" ||
+    (role === "ROLE_MANAGER" && ["/admin/orders", "/admin/payments"].some((path) => location.pathname.startsWith(path))) ||
+    (role === "ROLE_WAREHOUSE" && (location.pathname === "/admin/inventory" ||
+      location.pathname === "/admin/orders" || /^\/admin\/products\/\d+\/stock$/.test(location.pathname)));
+  if (location.pathname === "/admin" && role === "ROLE_MANAGER") return <Navigate to="/admin/orders" replace />;
+  if (location.pathname === "/admin" && role === "ROLE_WAREHOUSE") return <Navigate to="/admin/inventory" replace />;
+  if (!allowed) {
     return (
       <div className="grid min-h-screen place-content-center gap-4 px-6 text-center">
         <h1 className="text-2xl font-bold text-slate-950">Admin access required</h1>
-        <p className="text-slate-600">Your account cannot access this dashboard.</p>
+        <p className="text-slate-600">Tu cuenta no tiene permiso para acceder a esta página.</p>
         <Link to="/" className="font-semibold text-[#e94727] hover:underline">Back to store</Link>
       </div>
     );

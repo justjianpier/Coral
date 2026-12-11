@@ -1,13 +1,31 @@
 import { ArrowLeft, Heart, LogOut, Mail, UserRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { useAuth } from "../../features/auth/hooks/use-auth";
+import { ordersService } from "../../features/orders/orders-service";
+import { orderStatuses } from "../../features/orders/order-utils";
 
 export function AccountPage() {
   const { account, checking, error: sessionError, signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (checking || !account || account.role !== "ROLE_USER") return undefined;
+    let active = true;
+    function refresh() {
+      ordersService.mine().then((data) => { if (active) { setOrders(data); setOrdersError(""); } })
+        .catch((requestError) => { if (active) setOrdersError(requestError.message); })
+        .finally(() => { if (active) setOrdersLoading(false); });
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [checking, account]);
 
   if (checking) {
     return <main className="grid min-h-[60vh] place-items-center text-slate-600" role="status">Loading your account...</main>;
@@ -16,7 +34,7 @@ export function AccountPage() {
     return <main className="grid min-h-[60vh] place-items-center px-6 text-center text-red-700" role="alert">{sessionError}</main>;
   }
   if (!account) return <Navigate to="/login" state={{ from: "/account" }} replace />;
-  if (account.role === "ROLE_ADMIN") return <Navigate to="/admin" replace />;
+  if (account.role !== "ROLE_USER") return <Navigate to="/admin" replace />;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -90,6 +108,22 @@ export function AccountPage() {
             </p>
           </section>
         </div>
+        <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm" aria-labelledby="orders-title">
+          <h2 id="orders-title" className="text-xl font-semibold">Mis pedidos</h2>
+          {ordersLoading && <p className="mt-4" role="status">Cargando pedidos...</p>}
+          {ordersError && <p className="mt-4 text-red-700" role="alert">{ordersError}</p>}
+          {!ordersLoading && !ordersError && !orders.length && <p className="mt-4 text-slate-600">Aún no tienes pedidos.</p>}
+          <ul className="mt-4 divide-y divide-stone-200">
+            {orders.map((order) => (
+              <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <div><p className="font-semibold">Pedido #{order.id}</p>
+                  <p className="text-sm text-slate-600">{orderStatuses[order.status] || order.status} · {new Date(order.createdAt).toLocaleDateString("es-PE")} · S/ {order.totalAmount.toFixed(2)}</p>
+                </div>
+                <Link className="font-semibold text-[#e94727] underline" to={`/orders/${order.id}`}>Ver seguimiento</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </main>
   );

@@ -7,4 +7,5 @@ test("allows only fictitious Yape or Plin references", () => {
     { method: "YAPE", reference: "SIM-001" });
   assert.throws(() => validateSimulation({ method: "CARD", reference: "123" }));
   assert.throws(() => validateSimulation({ method: "PLIN", reference: "" }));
+  assert.throws(() => validateSimulation({ method: "YAPE", reference: "987654321" }));
 });

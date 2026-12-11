@@ -1,4 +1,4 @@
-import { Package, Plus, Search } from "lucide-react";
+import { Package, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import {
@@ -9,7 +9,6 @@ import {
   ErrorState,
 } from "../components/admin-ui";
 import { primaryButtonStyles } from "../components/admin-styles";
-import { secondaryButtonStyles } from "../components/admin-styles";
 import { useProducts } from "../hooks/use-products";
 import { productsService } from "../services/products-service";
 
@@ -49,11 +48,8 @@ export function Products() {
       <AdminPageHeader
         eyebrow="Catalog"
         title="Products"
-        description="Import or add products, and manage local stock and selling prices for each variant."
+        description="Add products and manage local stock and selling prices for each variant."
         actions={<div className="flex flex-wrap gap-3">
-          <Link to="/admin/products/import" className={secondaryButtonStyles}>
-            <Search className="h-4 w-4" aria-hidden="true" /> Import from CJ
-          </Link>
           <Link to="/admin/products/new" className={primaryButtonStyles}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add product
           </Link>
@@ -95,7 +91,7 @@ export function Products() {
                     <th className="px-6 py-4">General price</th>
                     <th className="px-6 py-4">Category</th>
                     <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Variants</th>
+                    <th className="px-6 py-4">Editar / variantes</th>
                     <th className="px-6 py-4">Visibility</th>
                   </tr>
                 </thead>
@@ -112,7 +108,10 @@ export function Products() {
                         <AdminBadge value={product.isActive ? "ACTIVE" : "INACTIVE"} label={product.isActive ? "Active" : "Inactive"} />
                       </td>
                       <td className="px-6 py-4">
-                        <Link to={`/admin/products/${product.id}/stock`} className="font-bold text-[#e94727] hover:underline">Manage variants</Link>
+                        <div className="flex flex-wrap gap-3">
+                          <Link to={`/admin/products/${product.id}/edit`} className="font-bold text-[#e94727] hover:underline">Editar</Link>
+                          <Link to={`/admin/products/${product.id}/stock`} className="font-bold text-[#e94727] hover:underline">Stock / precios</Link>
+                        </div>
                       </td>
                       <td className="px-6 py-4">
                         <button type="button" disabled={pendingId !== null} onClick={() => toggleVisibility(product)}
@@ -148,7 +147,8 @@ function ProductCard({ product, pending, onToggle }) {
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-stone-100 pt-4">
         <p className="text-lg font-black text-slate-950"><span className="block text-xs font-semibold text-slate-500">General price</span>S/ {product.basePrice?.toFixed(2)}</p>
-        <Link to={`/admin/products/${product.id}/stock`} className="text-sm font-bold text-[#e94727] hover:underline">Manage variants</Link>
+        <Link to={`/admin/products/${product.id}/edit`} className="text-sm font-bold text-[#e94727] hover:underline">Editar</Link>
+        <Link to={`/admin/products/${product.id}/stock`} className="text-sm font-bold text-[#e94727] hover:underline">Stock / precios</Link>
         <button type="button" disabled={pending} onClick={onToggle}
           className="text-sm font-bold text-[#e94727] hover:underline disabled:cursor-not-allowed disabled:opacity-50">
           {product.isActive ? "Hide" : "Publish"}

@@ -6,10 +6,10 @@ import { HttpError, positiveId } from "./validation.js";
 export function validateSimulation(body) {
   if (!body || !["YAPE", "PLIN"].includes(body.method) ||
       typeof body.reference !== "string" || !body.reference.trim() ||
-      body.reference.trim().length > 100) {
-    throw new HttpError(400, "Choose YAPE or PLIN and provide a simulated reference (up to 100 characters).");
+      !/^SIM-[A-Z0-9-]{3,40}$/i.test(body.reference.trim())) {
+    throw new HttpError(400, "Choose YAPE or PLIN and provide a fictitious reference starting with SIM-.");
   }
-  return { method: body.method, reference: body.reference.trim() };
+  return { method: body.method, reference: body.reference.trim().toUpperCase() };
 }
 
 const paymentColumns = `SELECT id, order_id AS "orderId", method, reference, status,
